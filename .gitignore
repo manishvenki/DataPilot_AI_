@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+backend/node_modules/
+frontend/node_modules/
+
+# Environment variables (never commit secrets)
+.env
+.env.local
+backend/.env
+frontend/.env
+
+# Build outputs
+dist/
+backend/dist/
+frontend/dist/
+
+# Runtime uploads & temp files
+backend/uploads/
+Testing_dataset.xlsx
+*.log
+coverage/
+.DS_Store
+Thumbs.db

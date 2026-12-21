@@ -1,0 +1,81 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --bg-obsidian: #101114;
+    --bg-charcoal: #191B20;
+    --bg-graphite: #24272E;
+    --text-silver: #A6AAB3;
+    --text-white: #F2F3F5;
+    --accent-amber: #D6A84B;
+    --accent-gold: #B9924B;
+    --border-subtle: #2A2D35;
+  }
+
+  * {
+    border-color: #2A2D35;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #101114;
+    color: #F2F3F5;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+}
+
+@layer components {
+  .matte-card {
+    @apply bg-[#191B20] border border-[#2A2D35] rounded-lg shadow-matte-sm;
+  }
+
+  .matte-panel {
+    @apply bg-[#24272E] border border-[#323640] rounded-lg;
+  }
+
+  .matte-input {
+    @apply bg-[#101114] border border-[#2E323B] rounded-md px-3 py-2 text-sm text-[#F2F3F5] placeholder-[#6F7480] focus:outline-none focus:border-[#D6A84B] transition-colors;
+  }
+
+  .matte-select {
+    @apply bg-[#101114] border border-[#2E323B] rounded-md px-3 py-2 text-sm text-[#F2F3F5] focus:outline-none focus:border-[#D6A84B] transition-colors;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-medium bg-[#D6A84B] text-[#101114] hover:bg-[#B9924B] active:bg-[#A6823F] disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-md text-sm font-medium bg-[#24272E] text-[#F2F3F5] border border-[#323640] hover:bg-[#2E323B] hover:border-[#414652] disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium text-[#A6AAB3] hover:text-[#F2F3F5] hover:bg-[#24272E] disabled:opacity-50 transition-colors;
+  }
+
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-md text-sm font-medium bg-[#3B1E22] text-[#F5A3A9] border border-[#5C2B31] hover:bg-[#4D252A] disabled:opacity-50 transition-colors;
+  }
+}
+
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #101114;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2E323B;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3E4350;
+}
