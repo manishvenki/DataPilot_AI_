@@ -231,7 +231,7 @@ router.get('/jobs/:jobId', async (req: AuthRequest, res, next) => {
   }
 });
 
-// Cancel running generation job
+// Cancel running generation job (persisted in MongoDB so cancellation works across serverless instances)
 router.post('/jobs/:jobId/cancel', async (req: AuthRequest, res, next) => {
   try {
     const job = await GenerationJob.findOne({ _id: req.params.jobId, ownerId: req.user!.id });
@@ -240,6 +240,10 @@ router.post('/jobs/:jobId/cancel', async (req: AuthRequest, res, next) => {
       return;
     }
     requestJobCancellation(String(job._id));
+    if (job.status === 'queued' || job.status === 'running') {
+      job.status = 'cancelled';
+      await job.save();
+    }
     res.json({ cancelling: true, jobId: String(job._id) });
   } catch (err) {
     next(err);

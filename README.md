@@ -15,9 +15,12 @@
 
 Upload arbitrary datasets, inspect detected schemas, scan data quality without overwriting originals, generate privacy-safe synthetic records, build dynamic dashboards, and ask questions by text or voice across **9 languages**.
 
-[Overview](#overview) · [Features](#key-features) · [Screenshots](#application-screenshots) · [Architecture](#architecture) · [Installation](#installation-guide) · [Testing](#testing)
+[Live Demo](https://maya-ai-datapilot.vercel.app) · [Overview](#overview) · [Features](#key-features) · [Screenshots](#application-screenshots) · [Architecture](#architecture) · [Installation](#installation-guide) · [Deployment](#vercel-production-deployment) · [Testing](#testing)
 
 </div>
+
+> **Live Production URL:** [https://maya-ai-datapilot.vercel.app](https://maya-ai-datapilot.vercel.app)  
+> **Health Endpoint:** [https://maya-ai-datapilot.vercel.app/api/health](https://maya-ai-datapilot.vercel.app/api/health)
 
 ---
 
@@ -248,6 +251,22 @@ Copy `.env.example` to `backend/.env` and supply real values locally. Never comm
 - **Sensitive Data Protection:** Export supports optional masking of sensitive columns (e.g., emails and phone numbers), and spreadsheet formula injection characters are neutralized during CSV/Excel exports.
 - **API Hardening:** Startup environment validation (Zod), JWT authentication, Helmet security headers, strict CORS allowlisting, rate limiting, upload size/type checks, and sanitized error responses.
 - **Destructive Action Safeguards:** Deleting records or datasets requires explicit confirmation dialogs.
+
+---
+
+## Vercel Production Deployment
+
+MAYA – AI DataPilot is deployed as a unified Vercel monorepo:
+
+- **Frontend:** React 19 + Vite static bundle served from `frontend/dist` with SPA routing fallback.
+- **Backend:** Express API adapted for Vercel Serverless Functions via `api/index.mjs` (compiled from `backend/src/` to `backend/dist/`).
+- **Stateless Serverless Persistence:** Cached Mongoose connection pooling (`globalThis`), MongoDB TTL collection (`UploadPreviews`, 30-minute auto-expiry) for preview-to-commit uploads, MongoDB-backed generation job cancellation, and in-memory `multer` upload handling.
+- **Upload Limit Note:** Local Express supports up to `25 MB` uploads (`MAX_FILE_SIZE_MB=25`). On Vercel serverless functions, uploads are capped at `4.2 MB` to fit Vercel's request body limit.
+
+To deploy your own instance:
+1. Connect this repository in Vercel (root directory `.`).
+2. `vercel.json` automatically configures install, build (`backend` + `frontend` + devDependency pruning), `/api/*` routing, SPA fallback, and security headers.
+3. Add all variables from `.env.example` under **Vercel Project Settings → Environment Variables** (`NODE_ENV=production`, `CLIENT_URL=https://<your-domain>`).
 
 ---
 

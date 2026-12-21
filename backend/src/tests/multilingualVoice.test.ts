@@ -11,6 +11,7 @@ import { buildMayaSystemInstruction } from '../services/ai/aiProvider.js';
 import { pcm16MonoToWav, serverTtsService } from '../services/ai/ttsService.js';
 import { formatTextForSpeech } from '../services/ai/mayaAssistant.js';
 import { User } from '../models/User.js';
+import * as dbModule from '../config/db.js';
 import { createApp } from '../app.js';
 import { getEnv } from '../config/env.js';
 
@@ -74,6 +75,7 @@ describe('MAYA Multilingual Voice Config & TTS Backend', () => {
   });
 
   it('exposes TTS status and rejects unsupported languages on /api/assistant/tts/speak without leaking secrets', async () => {
+    vi.spyOn(dbModule, 'connectDatabase').mockResolvedValue({} as never);
     vi.spyOn(User, 'findById').mockResolvedValue({
       _id: '000000000000000000000001',
       email: 'test@maya.local',

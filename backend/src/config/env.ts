@@ -19,7 +19,7 @@ const envSchema = z.object({
   GROQ_WHISPER_MODEL: z.string().default('whisper-large-v3-turbo'),
   GROQ_CHAT_MODEL: z.string().default('openai/gpt-oss-20b'),
   PIPER_VOICE_MODEL_PATH: z.string().default('./models/en_US-lessac-medium.onnx'),
-  MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
+  MONGODB_URI: z.string().optional().default(''),
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters').default('maya-datapilot-default-dev-secret-2026'),
   JWT_EXPIRES_IN: z.string().default('7d'),
   PORT: z.coerce.number().int().positive().default(5000),
@@ -51,6 +51,9 @@ export function getEnv(): EnvConfig {
 export function validateStartupEnv(): EnvConfig {
   const cfg = getEnv();
   const warnings: string[] = [];
+  if (!cfg.MONGODB_URI) {
+    warnings.push('MONGODB_URI is not configured. Database-backed features will be unavailable until set.');
+  }
   if (!cfg.GEMINI_API_KEY) {
     warnings.push('GEMINI_API_KEY is not configured. Primary Gemini intelligence will be limited.');
   }

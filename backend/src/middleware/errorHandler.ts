@@ -23,8 +23,13 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   }
 
   if (err instanceof multer.MulterError) {
-    res.status(400).json({
-      error: err.code === 'LIMIT_FILE_SIZE' ? 'Uploaded file exceeds maximum allowed size.' : err.message,
+    const tooLarge = err.code === 'LIMIT_FILE_SIZE';
+    res.status(tooLarge ? 413 : 400).json({
+      error: tooLarge
+        ? process.env.VERCEL
+          ? 'Uploaded file exceeds the 4.2 MB cloud upload limit. Please use a smaller file.'
+          : 'Uploaded file exceeds maximum allowed size.'
+        : err.message,
     });
     return;
   }

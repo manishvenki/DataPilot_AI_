@@ -13,6 +13,7 @@ import { Dashboard } from '../models/Dashboard.js';
 import { DashboardSnapshot } from '../models/DashboardSnapshot.js';
 import { Report } from '../models/Report.js';
 import { AuditLog } from '../models/AuditLog.js';
+import { UploadPreview } from '../models/UploadPreview.js';
 import { parseUploadedFile, ParsedDatasetResult } from '../services/parserService.js';
 import { inferSchemaFromParsedData } from '../services/schemaService.js';
 import { validateRecordAgainstSchema } from '../services/generatorService.js';
@@ -20,25 +21,6 @@ import { exportRecordsToCsv, exportRecordsToXlsx } from '../services/exportServi
 
 const router = Router();
 const upload = createDatasetUploadMiddleware();
-
-interface CachedPreview {
-  ownerId: string;
-  fileName: string;
-  fileSizeBytes: number;
-  parsed: ParsedDatasetResult;
-  schemaColumns: IColumnDefinition[];
-  detectedRelationships: Array<{ sourceField: string; targetField: string; relationship: string }>;
-  expiresAt: number;
-}
-
-const previewCache = new Map<string, CachedPreview>();
-
-function prunePreviewCache() {
-  const now = Date.now();
-  for (const [k, v] of previewCache.entries()) {
-    if (v.expiresAt < now) previewCache.delete(k);
-  }
-}
 
 function buildSearchText(data: Record<string, unknown>): string {
   return Object.values(data)
@@ -68,10 +50,9 @@ router.get('/', async (req: AuthRequest, res, next) => {
   }
 });
 
-// Upload file for schema preview (does not commit yet so user can review & adjust schema)
+// Upload file for schema preview (persisted in MongoDB TTL collection for serverless statelessness)
 router.post('/preview', upload.single('file'), async (req: AuthRequest, res, next) => {
   try {
-    prunePreviewCache();
     if (!req.file) {
       res.status(400).json({ error: 'No dataset file provided.' });
       return;
@@ -86,14 +67,15 @@ router.post('/preview', upload.single('file'), async (req: AuthRequest, res, nex
     const { schemaColumns, detectedRelationships } = inferSchemaFromParsedData(parsed.columns, parsed.rows);
     const previewId = `prev_${crypto.randomBytes(8).toString('hex')}`;
 
-    previewCache.set(previewId, {
-      ownerId: req.user!.id,
+    await UploadPreview.create({
+      previewId,
+      ownerId: new Types.ObjectId(req.user!.id),
       fileName: req.file.originalname,
       fileSizeBytes: req.file.size,
-      parsed,
-      schemaColumns,
+      parsed: parsed as unknown as Record<string, unknown>,
+      schemaColumns: schemaColumns as unknown as Array<Record<string, unknown>>,
       detectedRelationships,
-      expiresAt: Date.now() + 30 * 60 * 1000,
+      expiresAt: new Date(Date.now() + 30 * 60 * 1000),
     });
 
     res.json({
@@ -124,20 +106,27 @@ router.post('/commit', async (req: AuthRequest, res, next) => {
       columns: z.array(z.any()).optional(),
     });
     const body = bodySchema.parse(req.body);
-    const cached = previewCache.get(body.previewId);
+    const ownerId = new Types.ObjectId(req.user!.id);
+    const cachedDoc = await UploadPreview.findOne({ previewId: body.previewId, ownerId }).lean();
 
-    if (!cached || cached.ownerId !== req.user!.id) {
+    if (!cachedDoc || cachedDoc.expiresAt.getTime() < Date.now()) {
       res.status(404).json({ error: 'Upload preview session expired or not found. Please re-upload the file.' });
       return;
     }
+
+    const cached = {
+      fileName: cachedDoc.fileName,
+      fileSizeBytes: cachedDoc.fileSizeBytes,
+      parsed: cachedDoc.parsed as unknown as ParsedDatasetResult,
+      schemaColumns: cachedDoc.schemaColumns as unknown as IColumnDefinition[],
+      detectedRelationships: cachedDoc.detectedRelationships,
+    };
 
     const finalColumns: IColumnDefinition[] =
       body.columns && body.columns.length > 0 ? (body.columns as IColumnDefinition[]) : cached.schemaColumns;
 
     const datasetName =
       body.name?.trim() || cached.fileName.replace(/\.(csv|xlsx|xls|json)$/i, '').replace(/[_-]+/g, ' ');
-
-    const ownerId = new Types.ObjectId(req.user!.id);
 
     const dataset = await Dataset.create({
       ownerId,
@@ -204,7 +193,7 @@ router.post('/commit', async (req: AuthRequest, res, next) => {
       }
     }
 
-    previewCache.delete(body.previewId);
+    await UploadPreview.deleteOne({ previewId: body.previewId });
 
     await AuditLog.create({
       ownerId,

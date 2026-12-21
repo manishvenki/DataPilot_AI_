@@ -7,10 +7,11 @@ const ALLOWED_AUDIO_EXTENSIONS = new Set(['.webm', '.wav', '.mp3', '.m4a', '.ogg
 
 export function createDatasetUploadMiddleware() {
   const { MAX_FILE_SIZE_MB } = getEnv();
+  const limitMb = process.env.VERCEL ? Math.min(MAX_FILE_SIZE_MB, 4.2) : MAX_FILE_SIZE_MB;
   return multer({
     storage: multer.memoryStorage(),
     limits: {
-      fileSize: MAX_FILE_SIZE_MB * 1024 * 1024,
+      fileSize: Math.floor(limitMb * 1024 * 1024),
       files: 1,
     },
     fileFilter: (_req, file, cb) => {
@@ -25,10 +26,11 @@ export function createDatasetUploadMiddleware() {
 }
 
 export function createAudioUploadMiddleware() {
+  const maxAudioBytes = process.env.VERCEL ? Math.floor(4.2 * 1024 * 1024) : 20 * 1024 * 1024;
   return multer({
     storage: multer.memoryStorage(),
     limits: {
-      fileSize: 20 * 1024 * 1024,
+      fileSize: maxAudioBytes,
       files: 1,
     },
     fileFilter: (_req, file, cb) => {

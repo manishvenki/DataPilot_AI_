@@ -11,3 +11,4 @@ export * from './Conversation.js';
 export * from './ChatMessage.js';
 export * from './Report.js';
 export * from './AuditLog.js';
+export * from './UploadPreview.js';

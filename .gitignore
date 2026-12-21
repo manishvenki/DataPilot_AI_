@@ -6,8 +6,13 @@ frontend/node_modules/
 # Environment variables (never commit secrets)
 .env
 .env.local
+.env.production
+.env.development
 backend/.env
 frontend/.env
+
+# Deployment & local cache
+.vercel/
 
 # Build outputs
 dist/
@@ -22,3 +27,5 @@ Testing_dataset.xlsx
 coverage/
 .DS_Store
 Thumbs.db
+
+.vercel

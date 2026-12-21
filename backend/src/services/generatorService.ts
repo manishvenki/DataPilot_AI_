@@ -302,7 +302,8 @@ export async function executeBatchedGeneration(
   let aiProvider = 'gemini';
 
   for (let b = 0; b < totalBatches; b++) {
-    if (cancelledJobs.has(jobId)) {
+    const persistedJob = b > 0 ? await GenerationJob.findById(jobId).select('status').lean() : null;
+    if (cancelledJobs.has(jobId) || persistedJob?.status === 'cancelled') {
       cancelledJobs.delete(jobId);
       await GenerationJob.findByIdAndUpdate(jobId, {
         status: 'cancelled',

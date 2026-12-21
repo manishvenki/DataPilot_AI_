@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "description": "MAYA – AI DataPilot: Enterprise AI Data Analytics & Synthetic Data Platform",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "powershell -ExecutionPolicy Bypass -File ./run.ps1",
     "dev:backend": "npm --prefix backend run dev",
