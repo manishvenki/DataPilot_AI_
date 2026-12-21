@@ -1,13 +1,13 @@
 import Groq, { toFile } from 'groq-sdk';
 import { getEnv } from '../../config/env.js';
-import { SpeechToTextProvider, TranscriptionResult } from './aiProvider.js';
+import { getLanguageInfo, SpeechToTextProvider, TranscriptionResult } from './aiProvider.js';
 
 let groqClient: Groq | null = null;
 
 function getGroqClient(): Groq {
   const { GROQ_API_KEY } = getEnv();
   if (!GROQ_API_KEY) {
-    throw new Error('GROQ_API_KEY is not configured.');
+    throw new Error('Speech recognition service is not configured on this server.');
   }
   if (!groqClient) {
     groqClient = new Groq({ apiKey: GROQ_API_KEY });
@@ -22,36 +22,61 @@ export class GroqWhisperProvider implements SpeechToTextProvider {
     mimeType: string,
     language?: string
   ): Promise<TranscriptionResult> {
+    if (!buffer || buffer.length < 100) {
+      throw new Error('Audio recording is empty or too short. Please try speaking again.');
+    }
+
     const groq = getGroqClient();
     const { GROQ_WHISPER_MODEL } = getEnv();
+    const model = GROQ_WHISPER_MODEL || 'whisper-large-v3-turbo';
+    const langConfig = getLanguageInfo(language);
 
     const safeName = filename && filename.includes('.') ? filename : 'voice-recording.webm';
     const file = await toFile(buffer, safeName, { type: mimeType || 'audio/webm' });
 
+    // IMPORTANT: Always use /audio/transcriptions (NOT /audio/translations) so the
+    // original spoken language is preserved and never silently translated to English.
     const params: {
       file: Awaited<ReturnType<typeof toFile>>;
       model: string;
       response_format: 'verbose_json';
       language?: string;
+      prompt?: string;
     } = {
       file,
-      model: GROQ_WHISPER_MODEL || 'whisper-large-v3-turbo',
+      model,
       response_format: 'verbose_json',
     };
 
-    // Only pass language hint if not Latin (Whisper handles Latin best with auto-detect or explicit if supported)
-    if (language && language !== 'auto' && language !== 'la') {
-      params.language = language;
+    if (language && language !== 'auto' && langConfig.whisperExplicitLanguage) {
+      params.language = langConfig.whisperCode;
+    } else if (langConfig.code === 'la') {
+      // Guide Whisper gently toward Latin orthography without forcing an unsupported language tag
+      params.prompt = 'Lingua Latina. Quot columnae in dataset sunt?';
     }
 
-    const result = await groq.audio.transcriptions.create(params);
-    const verbose = result as unknown as { text?: string; language?: string };
+    try {
+      const result = await groq.audio.transcriptions.create(params);
+      const verbose = result as unknown as { text?: string; language?: string };
+      const text = (verbose.text || '').trim();
 
-    return {
-      text: (verbose.text || '').trim(),
-      detectedLanguage: verbose.language || language || 'en',
-      provider: `groq:${GROQ_WHISPER_MODEL || 'whisper-large-v3-turbo'}`,
-    };
+      return {
+        text,
+        detectedLanguage: verbose.language || langConfig.code,
+        requestedLanguage: langConfig.code,
+        locale: langConfig.recognitionLocale,
+        provider: `groq:${model}`,
+      };
+    } catch (err: unknown) {
+      const status = (err as { status?: number })?.status;
+      if (status === 401 || status === 403) {
+        throw new Error('Speech recognition credentials are invalid. Please contact your administrator.');
+      }
+      if (status === 429) {
+        throw new Error('Speech recognition rate limit reached. Please wait a moment and try again.');
+      }
+      throw new Error('Speech transcription failed. Please check your connection and try again.');
+    }
   }
 }
 

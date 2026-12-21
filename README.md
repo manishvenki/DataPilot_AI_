@@ -1,154 +1,162 @@
 <div align="center">
 
-# MAYA — AI DataPilot
+# MAYA – AI DataPilot
 
-### Enterprise AI Data Analytics, Schema Intelligence & Synthetic Data Generation Platform
+**Transform raw datasets into intelligent insights with AI.**
 
-[![React](https://img.shields.io/badge/Frontend-React_19_+_TypeScript-61DAFB?style=for-the-badge&logo=react&logoColor=000)](https://react.dev/)
-[![Node.js](https://img.shields.io/badge/Backend-Node.js_+_Express-339933?style=for-the-badge&logo=node.js&logoColor=fff)](https://nodejs.org/)
-[![MongoDB Atlas](https://img.shields.io/badge/Database-MongoDB_Atlas-47A248?style=for-the-badge&logo=mongodb&logoColor=fff)](https://www.mongodb.com/atlas)
-[![Google Gemini](https://img.shields.io/badge/Primary_AI-Google_Gemini-D6A84B?style=for-the-badge&logo=googlegemini&logoColor=000)](https://ai.google.dev/)
-[![Groq Whisper](https://img.shields.io/badge/STT-Groq_Whisper_v3_Turbo-F55036?style=for-the-badge)](https://groq.com/)
-[![Tailwind CSS](https://img.shields.io/badge/Design-Doomsday_Matte_UI-191B20?style=for-the-badge&logo=tailwindcss&logoColor=D6A84B)](https://tailwindcss.com/)
+[![React](https://img.shields.io/badge/Frontend-React_19-61DAFB?style=flat-square&logo=react&logoColor=000)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/Language-TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=fff)](https://www.typescriptlang.org/)
+[![Vite](https://img.shields.io/badge/Build-Vite-646CFF?style=flat-square&logo=vite&logoColor=fff)](https://vitejs.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Styling-Tailwind_CSS-38B2AC?style=flat-square&logo=tailwind-css&logoColor=fff)](https://tailwindcss.com/)
+[![Node.js](https://img.shields.io/badge/Backend-Node.js_+_Express-339933?style=flat-square&logo=node.js&logoColor=fff)](https://nodejs.org/)
+[![MongoDB Atlas](https://img.shields.io/badge/Database-MongoDB_Atlas-47A248?style=flat-square&logo=mongodb&logoColor=fff)](https://www.mongodb.com/atlas)
+[![Google Gemini](https://img.shields.io/badge/AI-Google_Gemini-D6A84B?style=flat-square&logo=googlegemini&logoColor=000)](https://ai.google.dev/)
+[![Groq Whisper](https://img.shields.io/badge/Voice_STT-Groq_Whisper-F55036?style=flat-square)](https://groq.com/)
 
-*Upload any dataset. Understand every schema. Scan quality without overwriting sources. Generate privacy-safe synthetic data. Ask questions by text or voice across 9 languages.*
+Upload arbitrary datasets, inspect detected schemas, scan data quality without overwriting originals, generate privacy-safe synthetic records, build dynamic dashboards, and ask questions by text or voice across **9 languages**.
 
-[Quick Start](#-one-click-launch) · [Live Screenshots](#-live-application-screenshots) · [Architecture](#-architecture) · [API Reference](#-rest-api-reference) · [Assessment Demo](#-assessment-demonstration-flow)
+[Overview](#overview) · [Features](#key-features) · [Screenshots](#application-screenshots) · [Architecture](#architecture) · [Installation](#installation-guide) · [Testing](#testing)
 
 </div>
 
 ---
 
-## 📸 Live Application Screenshots
+## Overview
 
-Every screenshot below was captured directly from the live running **MAYA – AI DataPilot** application connected to **MongoDB Atlas**, **Google Gemini**, and **Groq Whisper**.
+**MAYA – AI DataPilot** is a full-stack enterprise data analytics and synthetic data platform built to handle real-world, messy spreadsheets and structured datasets without hardcoding fixed column layouts.
 
-### 1. Intelligence Overview Dashboard
-Dynamic KPIs (Total Records, Detected Columns, Missing Values, Duplicate Records, Data Completeness %, Valid Records) and real-time Recharts visualizations computed directly from MongoDB records — zero fabricated stats.
-
-![MAYA Intelligence Overview Dashboard](docs/screenshots/01-overview-dashboard.png)
-
-### 2. Deep Analytics & Domain-Aware Visualizations
-Dynamic chart selection driven by actual detected column types — including Biometric Verification Progress, Financial Components Summary, Visit Type Mix, Approval Status Distribution, and Time-Based Trends.
-
-![MAYA Overview Analytics Charts](docs/screenshots/02-overview-analytics.png)
-
-### 3. Data Workspace & Spreadsheet Grid
-Drag-and-drop import (`CSV`, `XLSX`, `XLS`, `JSON`) with multi-row/merged Excel header intelligence, duplicate column disambiguation, automatic exclusion of empty and testing columns (`Amil Testing (Donot Consider This)`), column visibility toggles, search, sort, pagination, inline editing, PII-masked export, and non-destructive dataset versioning.
-
-![MAYA Data Workspace Grid](docs/screenshots/03-data-workspace.png)
-
-### 4. Data Quality Scanning Engine
-Automated auditing for missing/null cells, duplicate rows, duplicate identifiers, invalid emails/phones/dates, IQR numeric outliers, inconsistent category casing, payment calculation mismatches, and suspicious cross-field relationships. Approving corrections always creates a **new `DatasetVersion`** while preserving the original dataset untouched.
-
-![MAYA Data Quality Scanner](docs/screenshots/04-data-quality-scanner.png)
-
-### 5. Synthetic Data Generation Studio (Workflows A, B & C)
-Generate schema-validated synthetic records from column-only templates (**Workflow A**), safely augment existing datasets without copying real PII (**Workflow B**), or insert records manually via a dynamically generated typed form (**Workflow C**). Exact column names and order are preserved, and every generated record is marked synthetic with fictional identifiers.
-
-![MAYA Synthetic Data Generation Studio](docs/screenshots/05-generate-data.png)
-
-### 6. Ask MAYA — AI Analyst, Voice & Inline Charts
-Enterprise conversational analyst grounded on verified backend MongoDB queries with explicit **Active Dataset Mode** vs **Global Knowledge Mode**, inline Recharts visualizations, **Groq Whisper Large V3 Turbo** multilingual speech-to-text, modular browser TTS (replay/stop controls), and on-demand translation into 9 languages.
-
-![MAYA Ask AI Assistant](docs/screenshots/06-ask-maya-assistant.png)
-
-### 7. History, Version Comparison & Reports
-Full enterprise auditability across datasets, version deltas, generation jobs, quality scan reports, dashboard snapshots, saved conversations, localized reports, exports, and manual-insert audit logs.
-
-![MAYA History and Reports](docs/screenshots/07-history-reports.png)
+Whether a file arrives with multi-row merged Excel headers, duplicate column names, inconsistent formatting, blank columns, or personal contact fields, MAYA detects the schema dynamically, computes verified analytics directly from persisted records, tracks non-destructive versions, and lets users interact naturally through text or multilingual voice.
 
 ---
 
-## ✨ Core Features
+## Key Features
 
-| Capability | Highlights |
+| Area | Capabilities |
 | :--- | :--- |
-| **Universal Schema Intelligence** | Handles arbitrary column names, multi-row & merged Excel headers, duplicate column names (`Owner` vs `Tenant`), HTML `<br>` tags, special characters, very long labels, blank headings, empty columns, and explicit test columns (`Amil Testing (Donot Consider This)`). |
-| **Dynamic Dashboards** | Computes real KPIs, numeric summaries, and Recharts Bar/Line/Pie/Donut/Area charts purely from detected column types. Supports version, record source, dimension, date range, and chart-group filtering + JSON snapshot export. |
-| **Data Quality Scanner** | Detects missing cells, null placeholders, duplicate rows/IDs, invalid emails/phones/dates, IQR outliers, inconsistent casing, payment formula mismatches, and suspicious cross-field states. Non-destructive fix approval creates a new version. |
-| **Synthetic Data Engine** | Batched Gemini structured JSON generation validated with dynamic Zod schemas, deduplication, invalid-row regeneration, inline editing, cancellation support, deterministic fallback, and CSV/Excel download. Strips all PII before pattern extraction. |
-| **4-Layer AI Analyst (`MAYA`)** | Persistent system instructions + compact schema context + backend analytics tool execution (never fabricates statistics) + automated live integration tests. |
-| **Voice & Multilingual (9 Languages)** | Browser audio recording → Groq `whisper-large-v3-turbo` STT → editable transcript preview → spoken TTS response via provider-independent adapter. Supports **English, Tamil (`தமிழ்`), Telugu (`తెలుగు`), Hindi (`हिन्दी`), Malayalam (`മലയാളം`), Chinese (`中文`), Latin (`Latina`), Spanish (`Español`), and Russian (`Русский`)**. |
-| **Doomsday Matte Design System** | Deep Obsidian `#101114`, Matte Charcoal `#191B20`, Graphite `#24272E`, Muted Silver `#A6AAB3`, Soft White `#F2F3F5`, Electric Amber `#D6A84B`, Subtle Gold `#B9924B` with Inter typography and exactly 5 primary navigation sections. |
-| **Enterprise Security** | Backend-only API keys, Zod startup env validation, JWT auth, Helmet headers, CORS, rate limiting, file type/size limits, spreadsheet formula-injection sanitization, optional PII masking on export, and explicit confirmation modals before destructive actions. |
+| **Dynamic Schema Detection** | Imports `CSV`, `XLSX`, `XLS`, and `JSON` files with automatic multi-row/merged Excel header parsing, duplicate column disambiguation, data type inference, and automatic exclusion of empty or flagged testing columns. |
+| **Data Workspace** | Interactive spreadsheet grid with search, sorting, column filtering, column visibility toggles, inline row editing, version switching, and explicit delete confirmation dialogs. |
+| **Data Quality Scanning** | Audits missing values, null placeholders, duplicate rows and identifiers, invalid emails/phones/dates, numeric outliers, inconsistent category casing, and payment calculation mismatches. Approved fixes always create a new version while keeping the original intact. |
+| **Synthetic Data Generation** | Generates schema-validated synthetic records from column-only templates or from existing dataset patterns without copying personal contact data. Supports inline preview editing, invalid-row regeneration, CSV/Excel download, and dynamic direct-record insertion forms. |
+| **Automatic Dashboards** | Computes KPIs (total records, active columns, missing values, duplicates, completeness percentage, valid rows), numeric field summaries, and dynamic Recharts visualizations with record-source, dimension, date-range, and chart-group filters. |
+| **Ask MAYA AI Analyst** | Conversational analyst grounded on verified backend calculations (never inventing statistics), with explicit **Active Dataset Mode** vs **Global Knowledge Mode**, inline charts, and on-demand executive summary reports. |
+| **Multilingual & Voice Interaction** | Full text, speech recognition (**Groq Whisper**), translation, and spoken output across **9 languages**: English (`en-US`), Tamil (`ta-IN`), Telugu (`te-IN`), Hindi (`hi-IN`), Malayalam (`ml-IN`), Chinese (`zh-CN`), Latin (`la`), Spanish (`es-ES`), and Russian (`ru-RU`). |
+| **History & Exports** | Centralized history across datasets, version deltas, synthetic generation jobs, quality scan reports, dashboard snapshots, saved conversations, translated reports, and activity logs. Exports safe CSV, Excel, and JSON files with optional sensitive-data masking. |
 
 ---
 
-## 🏗 Architecture
+## Application Screenshots
+
+All screenshots below are captured directly from the live **MAYA – AI DataPilot** application connected to MongoDB Atlas, Google Gemini, and Groq Whisper.
+
+### Intelligence Overview Dashboard
+Live KPIs and dynamic visualizations computed directly from active dataset records.
+
+![Overview Dashboard](docs/screenshots/01-overview-dashboard.png)
+
+### Extended Analytics & Visualizations
+Chart types selected automatically based on detected column types and distributions.
+
+![Overview Analytics](docs/screenshots/02-overview-analytics.png)
+
+### Data Workspace
+Drag-and-drop dataset upload, version selector, column controls, inline editing, and sensitive-data masking on export.
+
+![Data Workspace](docs/screenshots/03-data-workspace.png)
+
+### Data Quality Scanner
+Automated anomaly, duplicate, missing-value, and formula mismatch auditing with non-destructive versioned corrections.
+
+![Data Quality Scanner](docs/screenshots/04-data-quality-scanner.png)
+
+### Synthetic Data Generation
+Generate schema-validated synthetic records from templates, augment datasets safely, or insert records through a dynamic form.
+
+![Generate Data](docs/screenshots/05-generate-data.png)
+
+### Ask MAYA — AI Analyst & Voice
+Grounded dataset Q&A, inline charts, speech input, voice availability status, replay/stop controls, and message translation.
+
+![Ask MAYA Assistant](docs/screenshots/06-ask-maya-assistant.png)
+
+### Multilingual Voice Interface
+Language switching immediately updates UI labels, AI response language, speech recognition locale, and voice playback without refreshing.
+
+![Multilingual Voice Interface](docs/screenshots/08-multilingual-voice.png)
+
+### History & Reports
+Audit dataset versions, compare record deltas, reopen saved conversations, translate reports, and review activity logs.
+
+![History and Reports](docs/screenshots/07-history-reports.png)
+
+---
+
+## Supported Languages & Voice Pipeline
+
+MAYA uses a centralized language configuration across both frontend and backend:
+
+| Language | Code | Locale | Text & Translation | Speech Recognition (STT) | Voice Synthesis (TTS) |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| English | `en` | `en-US` | Supported | Groq Whisper | Browser Voice / Neural TTS fallback |
+| Tamil (`தமிழ்`) | `ta` | `ta-IN` | Supported | Groq Whisper | Browser Voice / Neural TTS fallback |
+| Telugu (`తెలుగు`) | `te` | `te-IN` | Supported | Groq Whisper | Browser Voice / Neural TTS fallback |
+| Hindi (`हिन्दी`) | `hi` | `hi-IN` | Supported | Groq Whisper | Browser Voice / Neural TTS fallback |
+| Malayalam (`മലയാളം`) | `ml` | `ml-IN` | Supported | Groq Whisper | Browser Voice / Neural TTS fallback |
+| Chinese (`中文`) | `zh` | `zh-CN` | Supported | Groq Whisper | Browser Voice / Neural TTS fallback |
+| Latin (`Latina`) | `la` | `la` | Supported | Groq Whisper (auto-detect) | Neural TTS first / Browser fallback |
+| Spanish (`Español`) | `es` | `es-ES` | Supported | Groq Whisper | Browser Voice / Neural TTS fallback |
+| Russian (`Русский`) | `ru` | `ru-RU` | Supported | Groq Whisper | Browser Voice / Neural TTS fallback |
+
+**Voice Fallback Behaviour:** When a device does not have a compatible browser voice installed for a regional language or Latin, MAYA **never silently falls back to English**. Instead, it routes synthesis through the backend neural TTS adapter (Google Gemini TTS, returned as standard WAV audio) and displays transparent voice availability status and friendly notices if unavailable.
+
+---
+
+## Technology Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, TanStack Table, Axios, Lucide Icons |
+| **Visualization** | Recharts |
+| **Backend** | Node.js, Express, TypeScript, Zod, Mongoose, Multer, JWT (`jsonwebtoken`), `bcryptjs`, Helmet, CORS, `express-rate-limit`, `csv-parse`, `xlsx` |
+| **AI & Speech** | Google Gemini API (`@google/genai`), Groq API (`groq-sdk`), Whisper (`whisper-large-v3-turbo`), Browser Web SpeechSynthesis + Gemini Neural TTS fallback |
+| **Database** | MongoDB Atlas |
+| **Testing** | Vitest, Supertest, React Testing Library, jsdom |
+
+---
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    UI["React 19 + TypeScript + Vite\n(Doomsday Matte UI)"]
-    API["Express + TypeScript REST API\n(JWT · Zod · Rate Limit · Helmet)"]
-    DB[("MongoDB Atlas\n13 Collections")]
-    ENG["Core Engines\nParser · Schema · Scanner\nAnalytics · Generator · Export"]
-    GEM["Google Gemini API\n(gemini-3.5-flash-lite)"]
-    GRQ["Groq API\nWhisper Large V3 Turbo STT"]
-    TTS["Modular TTS Adapter\n(Browser SpeechSynthesis / Pluggable)"]
+    U["User\n(Text / Voice)"]
+    FE["React 19 Frontend\n(Vite + Tailwind + Recharts)"]
+    TTS_B["Browser SpeechSynthesis\n(Strict Locale Matching)"]
+    BE["Express + TypeScript API\n(Auth · Validation · Rate Limit)"]
+    CORE["Analytics & Data Engines\n(Parser · Schema · Scanner · Generator · Export)"]
+    GEM["Google Gemini API\n(Reasoning · Translation · Neural TTS)"]
+    GRQ["Groq API\n(Whisper STT · Fallback LLM)"]
+    DB[("MongoDB Atlas")]
 
-    UI <-->|"REST JSON / Blob"| API
-    UI --- TTS
-    API <--> ENG
-    ENG <--> DB
-    API <--> GEM
-    API <--> GRQ
+    U <--> FE
+    FE <--> TTS_B
+    FE <-->|"REST JSON / Audio WAV"| BE
+    BE <--> CORE
+    CORE <--> DB
+    BE <--> GEM
+    BE <--> GRQ
 ```
 
-### MongoDB Atlas Collections (13)
-`Users` · `Datasets` · `DatasetVersions` · `DatasetSchemas` · `DatasetRecords` · `GenerationJobs` · `ScanReports` · `Dashboards` · `DashboardSnapshots` · `Conversations` · `ChatMessages` · `Reports` · `AuditLogs`
-
-### MAYA's 4-Layer Analyst Architecture
-1. **System Instructions** — Persistent enterprise analyst persona forbidding assumed column counts or fabricated statistics.
-2. **Schema Context** — Compact metadata of actual detected columns, data types, relationships, and record counts.
-3. **Backend Analytics Tool Calling** — Exact aggregations, distributions, missing-value counts, duplicate scans, and chart specs computed directly from MongoDB before Gemini composes the narrative.
-4. **Automated Evaluation** — Live integration tests verify exact dataset counts, structured JSON generation, and multilingual translation.
+**End-to-End Multilingual Voice Flow:**
+`User Speaks` → `Groq Whisper Transcription (original language preserved)` → `Editable Preview` → `Backend Analytics Computation` → `Google Gemini (active language & locale enforced)` → `Strict-Locale Browser Voice or Backend Neural WAV TTS` → `Audio Playback + Matching Chat Response`
 
 ---
 
-## 🚀 One-Click Launch
-
-MAYA ships with ready-to-use launcher scripts for **Windows**, **PowerShell**, and **macOS/Linux**. They automatically check Node.js, create `backend/.env` if missing, install dependencies, seed sample datasets, launch both servers, and open the UI.
-
-### Option 1: Windows Double-Click (`run.bat`)
-Simply double-click **`run.bat`** in the project root, or run:
-```bat
-run.bat
-```
-
-### Option 2: PowerShell (`run.ps1`)
-```powershell
-.\run.ps1              # Launch Backend + Frontend + open browser
-.\run.ps1 -NoBrowser   # Launch servers without opening browser
-.\run.ps1 -Build       # Run full production TypeScript & Vite build
-.\run.ps1 -Test        # Run backend + frontend automated test suites
-```
-
-### Option 3: npm Shortcut
-```bash
-npm start
-```
-
-### Option 4: macOS / Linux (`run.sh`)
-```bash
-chmod +x run.sh
-./run.sh
-```
-
-> **Live Local URLs:**
-> - **Frontend UI:** `http://localhost:5173`
-> - **Backend API:** `http://localhost:5000`
-> - **Health Check:** `http://localhost:5000/api/health`
-
----
-
-## ⚙️ Manual Setup & Environment Configuration
+## Installation Guide
 
 ### Prerequisites
-- Node.js **20+** and npm **10+**
-- MongoDB Atlas connection string
-- Google Gemini API key
-- Groq API key (for Whisper Large V3 Turbo STT)
+- **Node.js** 20+ and **npm** 10+
+- **MongoDB Atlas** database URI
+- **Google Gemini API key**
+- **Groq API key** (for Whisper speech recognition)
 
 ### 1. Clone the Repository
 ```bash
@@ -156,143 +164,124 @@ git clone https://github.com/manishvenki/DataPilot_AI_.git
 cd DataPilot_AI_
 ```
 
-### 2. Configure `backend/.env`
-Copy `.env.example` to `backend/.env` and fill in your credentials (**never commit `backend/.env`**):
-
-```env
-# Primary AI Provider (Google Gemini)
-GEMINI_API_KEY=your_gemini_api_key
-GEMINI_MODEL=gemini-3.5-flash-lite
-
-# Secondary AI & Speech-to-Text Provider (Groq / Whisper)
-GROQ_API_KEY=your_groq_api_key
-GROQ_WHISPER_MODEL=whisper-large-v3-turbo
-GROQ_CHAT_MODEL=openai/gpt-oss-20b
-
-# Optional External TTS Model Path (Browser SpeechSynthesis used by default)
-PIPER_VOICE_MODEL_PATH=./models/en_US-lessac-medium.onnx
-
-# MongoDB Atlas Connection String
-MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>/<db>?retryWrites=true&w=majority
-
-# Security & Authentication
-JWT_SECRET=change-me-to-a-strong-random-secret-at-least-32-chars
-JWT_EXPIRES_IN=7d
-
-# Server Configuration
-PORT=5000
-NODE_ENV=development
-CLIENT_URL=http://localhost:5173
-MAX_FILE_SIZE_MB=25
-RATE_LIMIT_WINDOW_MS=900000
-RATE_LIMIT_MAX_REQUESTS=300
-```
-
-### 3. Install, Seed & Run
+### 2. Install Dependencies
 ```bash
 npm --prefix backend install
 npm --prefix frontend install
-npm run seed:samples     # Creates sample Excel, CSV & template files in sample-data/
+```
 
-# Terminal 1
+### 3. Configure Environment Variables
+Copy `.env.example` to `backend/.env` and fill in your credentials (see [Environment Configuration](#environment-configuration)).
+
+### 4. Seed Sample Datasets (Optional)
+```bash
+npm run seed:samples
+```
+
+### 5. Start the Application
+
+**Option A — Run Backend & Frontend in Separate Terminals:**
+```bash
+# Terminal 1 (Backend on http://localhost:5000)
 npm run dev:backend
 
-# Terminal 2
+# Terminal 2 (Frontend on http://localhost:5173)
 npm run dev:frontend
 ```
 
----
+**Option B — Launcher Scripts:**
+- Windows: double-click `run.bat` or run `npm start`
+- PowerShell: `.\run.ps1` (supports `-NoBrowser`, `-Build`, `-Test`)
+- macOS / Linux: `chmod +x run.sh && ./run.sh`
 
-## 📁 Project Structure
-
-```text
-DataPilot_AI_/
-├── run.bat                      # Windows double-click one-click launcher
-├── run.ps1                      # PowerShell launcher (-Build, -Test, -NoBrowser)
-├── run.sh                       # macOS / Linux launcher
-├── .env.example                 # Clean environment template (no secrets)
-├── package.json                 # Root helper scripts
-├── docs/
-│   └── screenshots/             # Live screenshots embedded in this README
-├── sample-data/                 # Property registration assessment & template files
-│   ├── property_registration_assessment.xlsx
-│   ├── property_registration_assessment.csv
-│   └── column_only_template.csv
-├── backend/                     # Node.js + Express + TypeScript + Mongoose
-│   └── src/
-│       ├── config/              # Zod env validation & MongoDB Atlas connector
-│       ├── models/              # 13 MongoDB collections
-│       ├── middleware/          # JWT auth, rate limiter, multer upload, error handler
-│       ├── services/            # Parser, Schema, Scanner, Analytics, Generator, Export
-│       │   └── ai/              # Provider-independent AI, Gemini, Groq Whisper, MAYA analyst
-│       ├── routes/              # REST API routes (auth, datasets, scans, dashboards, generate, assistant, history)
-│       ├── scripts/             # Sample dataset generator & service verification
-│       └── tests/               # Unit tests + live API integration tests
-└── frontend/                    # React 19 + TypeScript + Vite + Tailwind CSS
-    └── src/
-        ├── i18n/                # 9-language UI localization
-        ├── lib/                 # Typed Axios API client & modular TTS adapter
-        ├── contexts/            # AppContext (auth, active dataset, language, notifications)
-        ├── components/          # Layout, DataGrid, DynamicChart, SchemaReviewModal, ConfirmDialog
-        ├── pages/               # Overview, Data Workspace, Generate Data, Ask MAYA, History & Reports
-        └── tests/               # Frontend Vitest suite
-```
+### 6. Open Locally
+- Application UI: `http://localhost:5173`
+- API Health Check: `http://localhost:5000/api/health`
 
 ---
 
-## 🔌 REST API Reference
+## Environment Configuration
 
-| Module | Endpoint | Purpose |
+Copy `.env.example` to `backend/.env` and supply real values locally. Never commit `.env` files to version control.
+
+| Variable | Description | Example / Default |
 | :--- | :--- | :--- |
-| **Health** | `GET /api/health` | Service status & MongoDB Atlas connection state |
-| **Auth** | `POST /api/auth/session` · `/login` · `/register` · `GET /me` | Workspace session, JWT login, registration, preferences |
-| **Datasets** | `POST /api/datasets/preview` · `/commit` · `/upload` | File parsing, schema review, chunked MongoDB import |
-| **Records** | `GET/POST /api/datasets/:id/records` · `PATCH/DELETE /:recordId` | Paginated search, sort, filter, inline edit, insert, delete |
-| **Versions & Export** | `GET /:id/versions/compare` · `POST /:id/export` | Version delta comparison; safe CSV/XLSX/JSON export |
-| **Scanner** | `POST /api/scans/:datasetId` · `POST /api/scans/:scanId/apply` | Data quality scan & non-destructive fix version creation |
-| **Dashboards** | `GET /api/dashboards/:datasetId` · `POST /:datasetId/snapshot` | Live dynamic KPIs/charts & snapshot export |
-| **Generate** | `POST /api/generate/analyze-columns` · `/column-only` · `/from-existing` | Schema detection & batched synthetic record generation |
-| **Gen Jobs** | `POST /api/generate/jobs/:id/save` · `/regenerate-invalid` · `/cancel` | Persist synthetic versions, repair invalid rows, cancel jobs |
-| **Assistant** | `POST /api/assistant/chat` · `/report` | Grounded Dataset Mode, Global Mode & executive reports |
-| **Voice & i18n** | `POST /api/assistant/voice/transcribe` · `/translate` | Groq Whisper STT & 9-language translation |
-| **History** | `GET /api/history` | Unified history feed across all 13 collections |
+| `GEMINI_API_KEY` | Google Gemini API key for reasoning, translation, and neural TTS fallback | *(required)* |
+| `GEMINI_MODEL` | Primary Gemini model for analytical responses | `gemini-2.5-flash` |
+| `GEMINI_TTS_MODEL` | Gemini TTS model used when browser lacks a compatible regional voice | `gemini-2.5-flash-preview-tts` |
+| `GEMINI_TTS_VOICE` | Default prebuilt neural voice name | `Kore` |
+| `EXTERNAL_TTS_PROVIDER` | Backend TTS fallback adapter (`gemini` or `none`) | `gemini` |
+| `GROQ_API_KEY` | Groq API key for Whisper speech-to-text and fallback text inference | *(required for voice)* |
+| `GROQ_WHISPER_MODEL` | Whisper model identifier | `whisper-large-v3-turbo` |
+| `GROQ_CHAT_MODEL` | Fallback Groq chat model | `openai/gpt-oss-20b` |
+| `MONGODB_URI` | MongoDB Atlas connection string | *(required)* |
+| `JWT_SECRET` | Strong secret for signing session tokens (min 16 characters; 32+ recommended) | *(required in production)* |
+| `JWT_EXPIRES_IN` | Token lifetime | `7d` |
+| `PORT` | Backend server port | `5000` |
+| `NODE_ENV` | Runtime mode (`development`, `production`, `test`) | `development` |
+| `CLIENT_URL` | Allowed frontend origin(s) for CORS | `http://localhost:5173` |
+| `MAX_FILE_SIZE_MB` | Maximum dataset upload size | `25` |
+| `RATE_LIMIT_WINDOW_MS` | API rate-limit window in milliseconds | `900000` |
+| `RATE_LIMIT_MAX_REQUESTS` | Maximum requests per window | `300` |
+
+> `.gitignore` excludes `.env`, `.env.local`, `backend/.env`, `frontend/.env`, `node_modules/`, `dist/`, and `*.tsbuildinfo`.
 
 ---
 
-## ✅ Automated Testing & Build Verification
+## Application Workflow
+
+1. **Upload Datasets** — Drop a `CSV`, `XLSX`, `XLS`, or `JSON` file in **Data Workspace** and review detected columns before importing.
+2. **Scan Columns & Quality** — Run the quality scanner to detect missing cells, duplicates, invalid formats, outliers, and calculation mismatches; approve fixes into a new version without altering the original.
+3. **Generate Synthetic Records** — Supply column names/templates or learn safe non-personal patterns from an existing dataset to produce validated synthetic rows.
+4. **Insert Records** — Add individual rows through the dynamically generated typed form matching your active schema.
+5. **Explore Dashboards** — View live KPIs, numeric summaries, and Recharts visualizations with cross-filters on **Overview**.
+6. **Ask MAYA** — Query your dataset (grounded mode) or general analytics topics (global mode), and generate executive summary reports.
+7. **Use Multilingual Voice** — Select any of the 9 supported languages, record questions with the microphone, review transcriptions, and listen to spoken responses in the matching language with stop and replay controls.
+8. **Review History & Export** — Compare dataset versions, inspect scan/generation/activity logs, translate reports, and export CSV, Excel, or JSON files.
+
+---
+
+## Data Privacy and Security
+
+- **Server-Side API Keys:** Gemini, Groq, and database credentials stay exclusively in backend environment variables and are never exposed to the browser or client bundles.
+- **Original vs. Synthetic Separation:** Every record tracks its origin (`original`, `synthetic`, or `manual`). Synthetic generation strips personal contact fields before learning statistical patterns.
+- **Sensitive Data Protection:** Export supports optional masking of sensitive columns (e.g., emails and phone numbers), and spreadsheet formula injection characters are neutralized during CSV/Excel exports.
+- **API Hardening:** Startup environment validation (Zod), JWT authentication, Helmet security headers, strict CORS allowlisting, rate limiting, upload size/type checks, and sanitized error responses.
+- **Destructive Action Safeguards:** Deleting records or datasets requires explicit confirmation dialogs.
+
+---
+
+## Testing
+
+Run the production builds and automated test suites from the project root:
 
 ```bash
-npm run build   # TypeScript + Vite production build
-npm run test    # Run backend & frontend Vitest suites
+npm run build   # Backend TypeScript (tsc) + Frontend TypeScript & Vite build
+npm run test    # Backend (Vitest + Supertest) + Frontend (Vitest + Testing Library)
 ```
 
-| Suite | Coverage | Status |
+| Test Suite | Scope | Verified Result |
 | :--- | :--- | :---: |
-| `backend/src/tests/coreEngines.test.ts` | Multi-row/merged header parsing, duplicate disambiguation, `Amil Testing` exclusion, schema inference, quality scanning, payment mismatches, formula sanitization, PII masking & stripping | **7 / 7 Passed** |
-| `backend/src/tests/liveApiIntegration.test.ts` | Live MongoDB Atlas CRUD, full upload → scan → v2 fix → dashboard → live Gemini Q&A → Global Mode → Tamil & Latin translation → CSV export → Workflow A synthetic generation → live Groq Whisper availability | **4 / 4 Passed** |
-| `frontend/src/tests/frontend.test.tsx` | All 9 UI languages, provider-independent TTS adapter swap/replay, destructive `ConfirmDialog` safeguards | **3 / 3 Passed** |
-| Production Builds | `backend` (`tsc`) & `frontend` (`tsc -b && vite build`) | **0 Errors** |
+| `backend/src/tests/coreEngines.test.ts` | Header parsing, duplicate disambiguation, schema inference, quality scanning, analytics, formula sanitization, PII masking/stripping | 7 / 7 passed |
+| `backend/src/tests/multilingualVoice.test.ts` | 9-language config & locales, strict multilingual instructions, PCM-to-WAV encoding, Unicode speech sanitization, TTS status & validation | 5 / 5 passed |
+| `backend/src/tests/liveApiIntegration.test.ts` | Live MongoDB Atlas CRUD, upload → scan → versioned fix → dashboard → Gemini Q&A → translation → CSV export → synthetic generation → Groq Whisper check | 4 / 4 passed |
+| `frontend/src/tests/frontend.test.tsx` | All 9 language locales & UI translations, strict non-English voice matching (no English fallback), Unicode speech cleanup, TTS adapter, `ConfirmDialog` | 6 / 6 passed |
+| Live Multilingual Voice Round-Trip | Gemini Text → Gemini Neural TTS (WAV) → Groq Whisper STT across all 9 languages (`en`, `ta`, `te`, `hi`, `ml`, `zh`, `la`, `es`, `ru`) | 9 / 9 passed |
 
 ---
 
-## 🎯 Assessment Demonstration Flow
+## Future Improvements
 
-1. Launch MAYA using `run.bat`, `.\run.ps1`, or `./run.sh` and open `http://localhost:5173`.
-2. Go to **Data Workspace** and upload `sample-data/property_registration_assessment.xlsx` (or any custom dataset).
-3. Inspect the **Schema Review** modal — verify merged headers, duplicate label disambiguation, and excluded testing/empty columns — then click **Confirm & Import**.
-4. Click **Scan Data Quality** to inspect missing cells, duplicates, invalid formats, and payment mismatches; approve fixes to create **Version 2** without altering Version 1.
-5. Open **Overview** to explore live KPIs, dynamic Recharts visualizations, filters, and export a dashboard report.
-6. Go to **Generate Data → Workflow A**, upload `sample-data/column_only_template.csv` (or click *Load Example Template*), generate **100 synthetic records**, edit a record inline, save to MongoDB Atlas, and download CSV/Excel.
-7. Open **Ask MAYA** → ask *"How many columns are available?"*, *"Find all missing values"*, and *"Show payment status distribution chart"*.
-8. Click the **Microphone** icon to ask a voice question (transcribed via Groq Whisper Large V3 Turbo) and hear the spoken answer with stop/replay controls.
-9. Switch language from the top bar (e.g., **Tamil**, **Hindi**, **Latin**, **Spanish**, **Russian**) to verify localized UI and AI responses.
-10. Open **History & Reports** to compare dataset versions, view scan/generation history, translate reports, and reopen past datasets or conversations.
+- Optional offline/on-premise TTS engine integration (e.g., Piper voice models) for air-gapped deployments.
+- Streaming token and audio responses for lower perceived latency on long answers.
+- Role-based team workspaces and collaborative dataset annotations.
+- Automated scheduled data quality scans with alert rules.
+- Frontend code splitting to reduce initial JavaScript bundle size.
 
 ---
 
-<div align="center">
+## Author and Credits
 
-**Built with precision for enterprise analytics.**
-*Product Identity: MAYA – AI DataPilot*
-
-</div>
+- **Repository:** [github.com/manishvenki/DataPilot_AI_](https://github.com/manishvenki/DataPilot_AI_)
+- **Maintainer:** `manishvenki`
+- **Product Identity:** MAYA – AI DataPilot

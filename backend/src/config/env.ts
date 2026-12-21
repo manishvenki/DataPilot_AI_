@@ -12,6 +12,9 @@ dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 const envSchema = z.object({
   GEMINI_API_KEY: z.string().min(1, 'GEMINI_API_KEY is required for MAYA primary AI').optional().default(''),
   GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
+  GEMINI_TTS_MODEL: z.string().default('gemini-2.5-flash-preview-tts'),
+  GEMINI_TTS_VOICE: z.string().default('Kore'),
+  EXTERNAL_TTS_PROVIDER: z.enum(['gemini', 'none']).default('gemini'),
   GROQ_API_KEY: z.string().optional().default(''),
   GROQ_WHISPER_MODEL: z.string().default('whisper-large-v3-turbo'),
   GROQ_CHAT_MODEL: z.string().default('openai/gpt-oss-20b'),

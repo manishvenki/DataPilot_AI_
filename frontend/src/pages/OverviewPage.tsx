@@ -73,9 +73,9 @@ export const OverviewPage: React.FC = () => {
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const safeName = (activeDataset?.name || 'maya_dashboard').replace(/[^a-zA-Z0-9_-]+/g, '_');
       triggerBlobDownload(blob, `${safeName}_dashboard_report.json`);
-      pushNotification('Dashboard Exported', 'Snapshot saved to History & downloaded locally.', 'success');
+      pushNotification('Report Exported', 'Saved to History & Reports and downloaded.', 'success');
     } catch {
-      pushNotification('Export Failed', 'Could not export dashboard report.', 'error');
+      pushNotification('Export Unavailable', 'Unable to export the report right now. Please try again.', 'error');
     } finally {
       setExporting(false);
     }
@@ -116,20 +116,20 @@ export const OverviewPage: React.FC = () => {
       label: t('kpi_total_records'),
       value: kpis ? kpis.totalRecords.toLocaleString() : '—',
       sub: kpis
-        ? `${kpis.originalRecords} orig · ${kpis.syntheticRecords} synth · ${kpis.manualRecords} manual`
+        ? `${kpis.originalRecords} original · ${kpis.syntheticRecords} synthetic · ${kpis.manualRecords} manual`
         : '',
       icon: Database,
     },
     {
       label: t('kpi_total_columns'),
       value: kpis ? kpis.totalColumns.toLocaleString() : '—',
-      sub: 'Non-empty schema fields',
+      sub: 'Active data columns',
       icon: Columns,
     },
     {
       label: t('kpi_missing_values'),
       value: kpis ? kpis.missingValues.toLocaleString() : '—',
-      sub: 'Across all active cells',
+      sub: 'Empty cells across dataset',
       icon: AlertTriangle,
     },
     {
@@ -141,14 +141,14 @@ export const OverviewPage: React.FC = () => {
     {
       label: t('kpi_completeness'),
       value: kpis ? `${kpis.completenessPercent}%` : '—',
-      sub: 'Populated cell density',
+      sub: 'Filled data cells',
       icon: CheckCircle2,
       highlight: true,
     },
     {
       label: t('kpi_valid_records'),
       value: kpis ? kpis.validRecords.toLocaleString() : '—',
-      sub: 'Schema-conforming rows',
+      sub: 'Verified valid rows',
       icon: ShieldCheck,
     },
   ];

@@ -31,9 +31,11 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
 
   if (err instanceof Error) {
     const status = (err as Error & { statusCode?: number }).statusCode || 500;
-    const message = status >= 500 && process.env.NODE_ENV === 'production'
-      ? 'An internal server error occurred.'
-      : err.message;
+    const isInternalDriverError = /mongo|mongoose|cast to objectid|econnrefused|enotfound|api_key|jwt/i.test(err.message);
+    const message =
+      status >= 500 && (process.env.NODE_ENV === 'production' || isInternalDriverError)
+        ? 'Something went wrong while processing your request. Please try again.'
+        : err.message;
     if (status >= 500 && process.env.NODE_ENV !== 'test') {
       console.error('[MAYA Error]', err.message);
     }

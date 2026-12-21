@@ -194,7 +194,7 @@ export const DataWorkspacePage: React.FC = () => {
     await api.updateRecord(activeDatasetId, recordId, updatedData);
     await refetchRecords();
     queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-    pushNotification('Record Updated', 'Inline cell edits saved to database.', 'success');
+    pushNotification('Record Updated', 'Your changes have been saved.', 'success');
   };
 
   const handleConfirmDeleteRecord = async () => {
@@ -369,7 +369,7 @@ export const DataWorkspacePage: React.FC = () => {
                   onChange={(e) => setMaskSensitiveExport(e.target.checked)}
                   className="accent-[#D6A84B]"
                 />
-                <EyeOff className="w-3.5 h-3.5" /> Mask PII
+                <EyeOff className="w-3.5 h-3.5" /> Mask Sensitive Data
               </label>
               <button type="button" onClick={() => handleExport('csv')} className="btn-secondary py-1.5 text-xs">
                 <Download className="w-3.5 h-3.5" /> CSV
@@ -552,7 +552,7 @@ export const DataWorkspacePage: React.FC = () => {
                                         className="accent-[#D6A84B]"
                                       />
                                     ) : (
-                                      <span className="text-[10px] text-[#7A7F8A]">Manual</span>
+                                      <span className="text-[10px] text-[#7A7F8A]">Review Only</span>
                                     )}
                                   </td>
                                   <td className="py-2.5 px-3 font-medium text-[#F2F3F5]">{issue.columnLabel}</td>
@@ -632,10 +632,10 @@ export const DataWorkspacePage: React.FC = () => {
                     <thead className="bg-[#14161A] border-b border-[#2A2D35] text-[#A6AAB3]">
                       <tr>
                         <th className="py-2.5 px-3">#</th>
-                        <th className="py-2.5 px-3">Display Label</th>
-                        <th className="py-2.5 px-3">Group Heading</th>
+                        <th className="py-2.5 px-3">Column Name</th>
+                        <th className="py-2.5 px-3">Section</th>
                         <th className="py-2.5 px-3">Data Type</th>
-                        <th className="py-2.5 px-3">Sensitive</th>
+                        <th className="py-2.5 px-3">Privacy</th>
                         <th className="py-2.5 px-3 text-right">Unique</th>
                         <th className="py-2.5 px-3 text-right">Missing</th>
                         <th className="py-2.5 px-3">Sample Values</th>
@@ -652,7 +652,7 @@ export const DataWorkspacePage: React.FC = () => {
                               {col.dataType}
                             </span>
                           </td>
-                          <td className="py-2 px-3 text-[#A6AAB3]">{col.isSensitive ? 'PII Protected' : 'Standard'}</td>
+                          <td className="py-2 px-3 text-[#A6AAB3]">{col.isSensitive ? 'Protected' : 'Standard'}</td>
                           <td className="py-2 px-3 text-right font-mono text-[#A6AAB3]">{col.uniqueValuesCount}</td>
                           <td className="py-2 px-3 text-right font-mono text-[#A6AAB3]">{col.missingCount}</td>
                           <td className="py-2 px-3 text-[#7A7F8A] max-w-[260px] truncate">

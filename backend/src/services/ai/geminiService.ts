@@ -5,7 +5,7 @@ import { IColumnDefinition } from '../../models/DatasetSchema.js';
 
 let client: GoogleGenAI | null = null;
 
-function getGeminiClient(): GoogleGenAI {
+export function getGeminiClient(): GoogleGenAI {
   const { GEMINI_API_KEY } = getEnv();
   if (!GEMINI_API_KEY) {
     throw new Error('GEMINI_API_KEY is not configured.');
@@ -14,6 +14,20 @@ function getGeminiClient(): GoogleGenAI {
     client = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
   }
   return client;
+}
+
+export function getCandidateGeminiTtsModels(): string[] {
+  const { GEMINI_TTS_MODEL } = getEnv();
+  return Array.from(
+    new Set(
+      [
+        GEMINI_TTS_MODEL,
+        'gemini-2.5-flash-preview-tts',
+        'gemini-3.1-flash-tts-preview',
+        'gemini-2.5-pro-preview-tts',
+      ].filter(Boolean)
+    )
+  );
 }
 
 function getCandidateModels(): string[] {
@@ -151,30 +165,38 @@ Return ONLY valid JSON matching the schema.`;
   throw lastError instanceof Error ? lastError : new Error('Gemini structured synthetic generation failed.');
 }
 
-export async function geminiTranslateText(text: string, targetLanguageCode: string): Promise<{ translatedText: string; provider: string }> {
+export async function geminiTranslateText(
+  text: string,
+  targetLanguageCode: string
+): Promise<{ translatedText: string; targetLanguage: string; locale: string; provider: string }> {
   const lang = getLanguageInfo(targetLanguageCode);
   if (lang.code === 'en') {
-    return { translatedText: text, provider: 'native' };
+    return { translatedText: text, targetLanguage: lang.code, locale: lang.locale, provider: 'native' };
   }
 
-  const latinNote =
+  const languageRule =
     lang.code === 'la'
-      ? 'Translate accurately into clear, natural Classical/Neo-Latin suitable for formal analytical prose. Keep technical dataset column names intact in quotes.'
-      : `Translate naturally and professionally into ${lang.name} (${lang.nativeName}).`;
+      ? 'Translate accurately into natural, clear Classical/Neo-Latin suitable for both reading and speech. Keep exact dataset column names, proper names, dates, and numbers intact.'
+      : `Translate entirely into natural, conversational ${lang.name} (${lang.nativeName}, locale: ${lang.locale}). Avoid unnecessary English words except exact dataset column names, proper names, dates, numbers, and unavoidable technical terms.`;
 
-  const prompt = `${latinNote}
-Preserve all numbers, markdown formatting, percentages, and exact dataset column names unchanged. Do not add extra commentary — return only the translated text.
+  const prompt = `${languageRule}
+Preserve all numbers, dates, names, technical terms, markdown formatting, and percentages accurately. Do not add extra commentary — return only the translated text.
 
 TEXT TO TRANSLATE:
 ${text}`;
 
   const { text: translated, model } = await geminiGenerateText(
     prompt,
-    'You are an expert enterprise technical translator. Translate faithfully while preserving numbers, markdown structure, and exact dataset column names.',
+    `You are an expert multilingual translator for MAYA AI DataPilot. Translate faithfully into ${lang.name} (${lang.locale}) with natural phrasing suitable for both display and spoken audio. Never add English explanations.`,
     0.15
   );
 
-  return { translatedText: translated, provider: `gemini:${model}` };
+  return {
+    translatedText: translated,
+    targetLanguage: lang.code,
+    locale: lang.locale,
+    provider: `gemini:${model}`,
+  };
 }
 
 export async function geminiTestConnection(): Promise<{ ok: boolean; model?: string; error?: string }> {

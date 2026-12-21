@@ -297,6 +297,28 @@ export const api = {
   },
   translateText: (text: string, targetLanguage: string) =>
     apiClient.post('/assistant/translate', { text, targetLanguage }).then((r) => r.data),
+  getTtsStatus: () => apiClient.get('/assistant/tts/status').then((r) => r.data),
+  synthesizeSpeech: async (
+    text: string,
+    language: string,
+    signal?: AbortSignal
+  ): Promise<{ blob: Blob; provider: string; locale: string; truncated: boolean }> => {
+    const response = await apiClient.post(
+      '/assistant/tts/speak',
+      { text, language },
+      {
+        responseType: 'blob',
+        signal,
+        timeout: 45000,
+      }
+    );
+    return {
+      blob: response.data,
+      provider: String(response.headers?.['x-tts-provider'] || 'backend-tts'),
+      locale: String(response.headers?.['x-tts-locale'] || language),
+      truncated: response.headers?.['x-tts-truncated'] === 'true',
+    };
+  },
   generateExecutiveReport: (datasetId: string, language: string, versionId?: string) =>
     apiClient.post('/assistant/report', { datasetId, language, versionId }).then((r) => r.data),
 

@@ -229,7 +229,7 @@ export const GenerateDataPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['dataset-records'] });
       pushNotification(
-        'Saved to MongoDB Atlas',
+        'Dataset Saved',
         `Saved ${res.version.recordCount} records in "${res.dataset.name}" (${res.version.label}).`,
         'success'
       );
@@ -296,9 +296,9 @@ export const GenerateDataPage: React.FC = () => {
       {/* Workflow Tabs */}
       <div className="flex flex-wrap items-center gap-2 border-b border-[#2A2D35]">
         {[
-          { id: 'column_only', label: `Workflow A: ${t('tab_column_only')}` },
-          { id: 'existing', label: `Workflow B: ${t('tab_from_existing')}` },
-          { id: 'direct', label: `Workflow C: ${t('tab_direct_insert')}` },
+          { id: 'column_only', label: t('tab_column_only') },
+          { id: 'existing', label: t('tab_from_existing') },
+          { id: 'direct', label: t('tab_direct_insert') },
         ].map((item) => (
           <button
             key={item.id}
@@ -330,7 +330,7 @@ export const GenerateDataPage: React.FC = () => {
                   }}
                   className="text-xs text-[#D6A84B] hover:underline"
                 >
-                  Load Example Template
+                  Try Sample Columns
                 </button>
               </div>
 
@@ -398,7 +398,7 @@ export const GenerateDataPage: React.FC = () => {
                     <option value="realistic">Realistic Enterprise</option>
                     <option value="balanced">Balanced Distribution</option>
                     <option value="diverse">High Diversity</option>
-                    <option value="stress_test">Edge-Case Stress Test</option>
+                    <option value="stress_test">Boundary & Edge Cases</option>
                   </select>
                 </div>
                 <div>
@@ -478,7 +478,7 @@ export const GenerateDataPage: React.FC = () => {
                       <div className="text-xs font-medium text-[#F2F3F5] truncate">{col.originalLabel}</div>
                       <div className="text-[10px] text-[#7A7F8A] mt-0.5">
                         {col.required ? 'Required' : 'Optional'}
-                        {col.isSensitive ? ' · Fictional PII' : ''}
+                        {col.isSensitive ? ' · Protected Field' : ''}
                       </div>
                     </div>
                     <select
@@ -514,9 +514,9 @@ export const GenerateDataPage: React.FC = () => {
           <div className="flex items-start gap-3 p-3.5 rounded-md bg-[#101114] border border-[#D6A84B]/30 text-xs text-[#A6AAB3]">
             <ShieldCheck className="w-4 h-4 text-[#D6A84B] shrink-0 mt-0.5" />
             <div>
-              <strong className="text-[#F2F3F5]">Zero PII Copying Safeguard:</strong> MAYA learns only safe non-PII
-              categorical distributions, numeric bounds, and column relationships. Real emails, phone numbers, addresses,
-              and transaction numbers are stripped and never copied into synthetic rows.
+              <strong className="text-[#F2F3F5]">Privacy Protection:</strong> MAYA learns only safe, non-personal
+              category distributions, numeric ranges, and column relationships. Real emails, phone numbers, addresses,
+              and identifiers are stripped and never copied into synthetic rows.
             </div>
           </div>
 
@@ -557,7 +557,7 @@ export const GenerateDataPage: React.FC = () => {
                 <option value="realistic">Match Source Patterns</option>
                 <option value="balanced">Balanced Categories</option>
                 <option value="diverse">High Diversity</option>
-                <option value="stress_test">Stress Test Extremes</option>
+                <option value="stress_test">Extended Range Values</option>
               </select>
             </div>
             <div>
@@ -722,7 +722,7 @@ export const GenerateDataPage: React.FC = () => {
                           value={val}
                           required={col.required}
                           onChange={(e) => onChange(e.target.value)}
-                          placeholder="+919800000000"
+                          placeholder="Enter phone number"
                           className="matte-input w-full py-1.5 text-xs"
                         />
                       ) : (

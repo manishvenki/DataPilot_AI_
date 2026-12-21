@@ -13,6 +13,7 @@ frontend/.env
 dist/
 backend/dist/
 frontend/dist/
+*.tsbuildinfo
 
 # Runtime uploads & temp files
 backend/uploads/

@@ -8,19 +8,78 @@ import { Conversation } from '../models/Conversation.js';
 import { ChatMessage } from '../models/ChatMessage.js';
 import { Report } from '../models/Report.js';
 import { AuditLog } from '../models/AuditLog.js';
-import { SUPPORTED_LANGUAGES } from '../services/ai/aiProvider.js';
+import {
+  getLanguageInfo,
+  isSupportedLanguage,
+  SUPPORTED_LANGUAGES,
+} from '../services/ai/aiProvider.js';
 import { askMayaAssistant } from '../services/ai/mayaAssistant.js';
 import { geminiTranslateText } from '../services/ai/geminiService.js';
 import { speechToTextService } from '../services/ai/groqService.js';
+import { serverTtsService } from '../services/ai/ttsService.js';
 
 const router = Router();
 const audioUpload = createAudioUploadMiddleware();
 
 router.use(authenticate);
 
-// Supported languages metadata
+// Supported languages metadata (including voice & recognition config)
 router.get('/languages', (_req, res) => {
-  res.json({ languages: SUPPORTED_LANGUAGES });
+  res.json({
+    languages: SUPPORTED_LANGUAGES,
+    ttsStatus: serverTtsService.getStatus(),
+  });
+});
+
+// Backend multilingual TTS capability status (never exposes secrets)
+router.get('/tts/status', (_req, res) => {
+  res.json(serverTtsService.getStatus());
+});
+
+// Synthesize speech via secure backend multilingual TTS provider (fallback when browser lacks regional voice)
+router.post('/tts/speak', createAiRateLimiter(), async (req: AuthRequest, res) => {
+  try {
+    const body = z
+      .object({
+        text: z.string().min(1, 'Text is required for speech synthesis.').max(12000),
+        language: z.string().min(2).max(16).default('en'),
+        voice: z.string().max(40).optional(),
+      })
+      .parse(req.body);
+
+    if (!isSupportedLanguage(body.language)) {
+      res.status(400).json({
+        error: `Unsupported language "${body.language}". Supported languages: ${SUPPORTED_LANGUAGES.map((l) => l.name).join(', ')}.`,
+      });
+      return;
+    }
+
+    const result = await serverTtsService.synthesize(body.text, body.language, {
+      voice: body.voice,
+    });
+
+    res.setHeader('Content-Type', result.mimeType);
+    res.setHeader('X-TTS-Provider', result.provider);
+    res.setHeader('X-TTS-Language', result.language);
+    res.setHeader('X-TTS-Locale', result.locale);
+    res.setHeader('X-TTS-Truncated', result.truncated ? 'true' : 'false');
+    res.setHeader('X-TTS-Cached', result.cached ? 'true' : 'false');
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.send(result.audioBuffer);
+  } catch (err: unknown) {
+    if (err instanceof z.ZodError) {
+      res.status(400).json({ error: 'Invalid speech synthesis request.' });
+      return;
+    }
+    const statusCode = (err as { statusCode?: number })?.statusCode || 503;
+    const message =
+      err instanceof Error && statusCode < 500
+        ? err.message
+        : err instanceof Error
+          ? err.message
+          : 'Speech synthesis service is currently unavailable.';
+    res.status(statusCode).json({ error: message });
+  }
 });
 
 // List user conversations
@@ -80,6 +139,7 @@ router.post('/chat', createAiRateLimiter(), async (req: AuthRequest, res, next) 
     });
     const body = bodySchema.parse(req.body);
     const ownerId = new Types.ObjectId(req.user!.id);
+    const langInfo = getLanguageInfo(body.language);
 
     const effectiveMode = body.mode === 'dataset' && body.datasetId ? 'dataset' : 'global';
 
@@ -94,7 +154,7 @@ router.post('/chat', createAiRateLimiter(), async (req: AuthRequest, res, next) 
         versionId: body.versionId ? new Types.ObjectId(body.versionId) : undefined,
         title: body.question.slice(0, 68),
         mode: effectiveMode,
-        language: body.language,
+        language: langInfo.code,
         messageCount: 0,
         lastMessageAt: new Date(),
       });
@@ -110,7 +170,7 @@ router.post('/chat', createAiRateLimiter(), async (req: AuthRequest, res, next) 
       ownerId,
       role: 'user',
       content: body.question,
-      language: body.language,
+      language: langInfo.code,
       mode: effectiveMode,
       inputSource: body.inputSource,
     });
@@ -120,7 +180,7 @@ router.post('/chat', createAiRateLimiter(), async (req: AuthRequest, res, next) 
       mode: effectiveMode,
       datasetId: body.datasetId,
       versionId: body.versionId,
-      language: body.language,
+      language: langInfo.code,
       conversationHistory: recentMessages.reverse().map((m) => ({ role: m.role, content: m.content })),
     });
 
@@ -140,7 +200,7 @@ router.post('/chat', createAiRateLimiter(), async (req: AuthRequest, res, next) 
 
     conversation.messageCount += 2;
     conversation.lastMessageAt = new Date();
-    conversation.language = body.language;
+    conversation.language = langInfo.code;
     conversation.mode = effectiveMode;
     await conversation.save();
 
@@ -148,6 +208,8 @@ router.post('/chat', createAiRateLimiter(), async (req: AuthRequest, res, next) 
       conversation,
       userMessage: userMsg,
       assistantMessage: assistantMsg,
+      spokenText: response.spokenText,
+      locale: response.locale,
       suggestedAction: response.suggestedAction,
     });
   } catch (err) {
@@ -155,11 +217,11 @@ router.post('/chat', createAiRateLimiter(), async (req: AuthRequest, res, next) 
   }
 });
 
-// Speech-to-text transcription via Groq Whisper Large V3 Turbo
-router.post('/voice/transcribe', createAiRateLimiter(), audioUpload.single('audio'), async (req: AuthRequest, res, next) => {
+// Speech-to-text transcription via Groq Whisper Large V3 Turbo (preserves original spoken language)
+router.post('/voice/transcribe', createAiRateLimiter(), audioUpload.single('audio'), async (req: AuthRequest, res) => {
   try {
-    if (!req.file) {
-      res.status(400).json({ error: 'No audio recording provided.' });
+    if (!req.file || !req.file.buffer || req.file.buffer.length < 100) {
+      res.status(400).json({ error: 'No valid audio recording was received. Please try speaking again.' });
       return;
     }
     const languageHint = typeof req.body?.language === 'string' ? req.body.language : undefined;
@@ -170,13 +232,15 @@ router.post('/voice/transcribe', createAiRateLimiter(), audioUpload.single('audi
       languageHint
     );
     res.json(result);
-  } catch (err) {
-    next(err);
+  } catch (err: unknown) {
+    const message =
+      err instanceof Error ? err.message : 'Speech transcription failed. Please try again.';
+    res.status(502).json({ error: message });
   }
 });
 
 // Translate text, messages, or reports into any of the 9 supported languages (including Latin)
-router.post('/translate', createAiRateLimiter(), async (req: AuthRequest, res, next) => {
+router.post('/translate', createAiRateLimiter(), async (req: AuthRequest, res) => {
   try {
     const body = z
       .object({
@@ -185,10 +249,21 @@ router.post('/translate', createAiRateLimiter(), async (req: AuthRequest, res, n
       })
       .parse(req.body);
 
+    if (!isSupportedLanguage(body.targetLanguage)) {
+      res.status(400).json({
+        error: `Unsupported target language "${body.targetLanguage}".`,
+      });
+      return;
+    }
+
     const result = await geminiTranslateText(body.text, body.targetLanguage);
     res.json(result);
-  } catch (err) {
-    next(err);
+  } catch (err: unknown) {
+    if (err instanceof z.ZodError) {
+      res.status(400).json({ error: 'Invalid translation request.' });
+      return;
+    }
+    res.status(502).json({ error: 'Translation failed. Please check your connection and try again.' });
   }
 });
 
@@ -203,13 +278,15 @@ router.post('/report', createAiRateLimiter(), async (req: AuthRequest, res, next
       })
       .parse(req.body);
 
+    const langInfo = getLanguageInfo(body.language);
+
     const response = await askMayaAssistant({
       question:
         'Create a comprehensive executive summary report for this dataset covering dataset structure, KPIs, key category distributions, numeric summaries, data quality findings, and actionable recommendations.',
       mode: 'dataset',
       datasetId: body.datasetId,
       versionId: body.versionId,
-      language: body.language,
+      language: langInfo.code,
     });
 
     const ownerId = new Types.ObjectId(req.user!.id);
@@ -217,14 +294,15 @@ router.post('/report', createAiRateLimiter(), async (req: AuthRequest, res, next
       ownerId,
       datasetId: new Types.ObjectId(body.datasetId),
       versionId: body.versionId ? new Types.ObjectId(body.versionId) : undefined,
-      title: `Executive Summary Report (${body.language.toUpperCase()})`,
+      title: `Executive Summary Report (${langInfo.code.toUpperCase()})`,
       reportType: 'executive_summary',
       format: 'markdown',
-      language: body.language,
+      language: langInfo.code,
       content: response.answer,
       metadata: {
         computedMetrics: response.computedMetrics,
         toolsUsed: response.toolsUsed,
+        locale: langInfo.locale,
       },
     });
 
@@ -233,7 +311,7 @@ router.post('/report', createAiRateLimiter(), async (req: AuthRequest, res, next
       action: 'executive_report_generated',
       resourceType: 'report',
       resourceId: String(report._id),
-      details: { datasetId: body.datasetId, language: body.language },
+      details: { datasetId: body.datasetId, language: langInfo.code },
       ipAddress: req.ip,
     });
 

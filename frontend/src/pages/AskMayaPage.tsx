@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -16,17 +16,24 @@ import {
   FileText,
   Sparkles,
   MessageSquare,
+  AlertCircle,
+  Loader2,
+  Play,
+  X,
+  CheckCircle2,
+  Info,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { api, DashboardWidget } from '../lib/api';
-import { ttsService } from '../lib/ttsAdapter';
+import { ttsService, type VoiceAvailabilityInfo } from '../lib/ttsAdapter';
 import { DynamicChart } from '../components/DynamicChart';
-import { LANGUAGES } from '../i18n/translations';
+import { getLanguageConfig, LANGUAGES } from '../i18n/translations';
 
 interface ChatMsg {
   _id: string;
   role: 'user' | 'assistant';
   content: string;
+  spokenText?: string;
   language: string;
   mode: 'dataset' | 'global';
   inputSource: 'text' | 'voice';
@@ -113,7 +120,7 @@ const DATASET_PROMPTS = [
   'Find all missing values and duplicate records in this dataset.',
   'Show payment status distribution chart.',
   'What is the average stamp duty and pending amount?',
-  'Explain this dataset in simple English and create a summary report.',
+  'Explain this dataset in simple terms and create a summary report.',
 ];
 
 const GLOBAL_PROMPTS = [
@@ -124,7 +131,15 @@ const GLOBAL_PROMPTS = [
 
 export const AskMayaPage: React.FC = () => {
   const [searchParams] = useSearchParams();
-  const { activeDatasetId, activeDataset, activeVersionId, language, pushNotification, t } = useApp();
+  const {
+    activeDatasetId,
+    activeDataset,
+    activeVersionId,
+    language,
+    setLanguage,
+    pushNotification,
+    t,
+  } = useApp();
   const queryClient = useQueryClient();
 
   const [mode, setMode] = useState<'dataset' | 'global'>(activeDatasetId ? 'dataset' : 'global');
@@ -138,20 +153,67 @@ export const AskMayaPage: React.FC = () => {
   const [transcribing, setTranscribing] = useState(false);
   const [voicePreview, setVoicePreview] = useState('');
   const [voiceError, setVoiceError] = useState('');
+  const [ttsError, setTtsError] = useState('');
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+  const [preparingMsgId, setPreparingMsgId] = useState<string | null>(null);
+  const [activeVoiceMeta, setActiveVoiceMeta] = useState<string>('');
   const [translatingId, setTranslatingId] = useState<string | null>(null);
   const [generatingReport, setGeneratingReport] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState<VoiceAvailabilityInfo>(() =>
+    ttsService.getLanguageVoiceStatus(language)
+  );
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const scrollEndRef = useRef<HTMLDivElement>(null);
+  const lastAutoSpokenIdRef = useRef<string | null>(null);
+  const languageRef = useRef<string>(language);
+  const autoSpeakRef = useRef<boolean>(autoSpeak);
+
+  useEffect(() => {
+    languageRef.current = language;
+  }, [language]);
+
+  useEffect(() => {
+    autoSpeakRef.current = autoSpeak;
+  }, [autoSpeak]);
 
   useEffect(() => {
     if (!activeDatasetId && mode === 'dataset') {
       setMode('global');
     }
   }, [activeDatasetId, mode]);
+
+  const refreshVoiceStatus = useCallback((langCode: string) => {
+    setVoiceStatus(ttsService.getLanguageVoiceStatus(langCode));
+  }, []);
+
+  // Load backend TTS capability and subscribe to browser voiceschanged events
+  useEffect(() => {
+    let mounted = true;
+    ttsService.refreshServerStatus().then(() => {
+      if (mounted) refreshVoiceStatus(languageRef.current);
+    });
+    const unsubscribe = ttsService.onVoicesChanged(() => {
+      if (mounted) refreshVoiceStatus(languageRef.current);
+    });
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
+  }, [refreshVoiceStatus]);
+
+  // Immediately stop any active speech & refresh voice status whenever language changes
+  useEffect(() => {
+    ttsService.stop();
+    setSpeakingMsgId(null);
+    setPreparingMsgId(null);
+    setActiveVoiceMeta('');
+    setTtsError('');
+    setVoiceError('');
+    refreshVoiceStatus(language);
+  }, [language, refreshVoiceStatus]);
 
   const { data: convListData, refetch: refetchConvs } = useQuery({
     queryKey: ['conversations'],
@@ -166,8 +228,10 @@ export const AskMayaPage: React.FC = () => {
         setMessages(res.messages || []);
         if (res.conversation?.mode) setMode(res.conversation.mode);
       })
-      .catch(() => {});
-  }, [conversationId]);
+      .catch(() => {
+        pushNotification('Conversation Error', 'Could not load conversation history.', 'error');
+      });
+  }, [conversationId, pushNotification]);
 
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -179,35 +243,68 @@ export const AskMayaPage: React.FC = () => {
     };
   }, []);
 
-  const speakText = (msgId: string, text: string, langCode: string) => {
-    ttsService.speak(text, {
-      language: langCode,
-      onStart: () => setSpeakingMsgId(msgId),
-      onEnd: () => setSpeakingMsgId(null),
-      onError: () => setSpeakingMsgId(null),
-    });
-  };
-
-  const stopSpeaking = () => {
+  const stopSpeaking = useCallback(() => {
     ttsService.stop();
     setSpeakingMsgId(null);
-  };
+    setPreparingMsgId(null);
+    setActiveVoiceMeta('');
+  }, []);
+
+  const speakText = useCallback(
+    (msgId: string, text: string, langCode: string) => {
+      const targetLang = getLanguageConfig(langCode);
+      setTtsError('');
+      setPreparingMsgId(msgId);
+      setSpeakingMsgId(null);
+      setActiveVoiceMeta('');
+
+      ttsService.speak(text, {
+        language: targetLang.code,
+        onStart: (meta) => {
+          setPreparingMsgId(null);
+          setSpeakingMsgId(msgId);
+          setActiveVoiceMeta(
+            meta?.source === 'backend'
+              ? `MAYA Neural Voice · ${targetLang.name}`
+              : `${meta?.voiceName || 'Browser Voice'} · ${targetLang.name}`
+          );
+        },
+        onEnd: () => {
+          setPreparingMsgId(null);
+          setSpeakingMsgId(null);
+          setActiveVoiceMeta('');
+        },
+        onError: (errMsg) => {
+          setPreparingMsgId(null);
+          setSpeakingMsgId(null);
+          setActiveVoiceMeta('');
+          setTtsError(errMsg);
+          pushNotification(`Voice Unavailable (${targetLang.name})`, errMsg, 'warning');
+        },
+      });
+    },
+    [pushNotification]
+  );
 
   const sendQuestion = async (questionText: string, source: 'text' | 'voice' = 'text') => {
     const trimmed = questionText.trim();
     if (!trimmed || sending) return;
 
+    const requestLang = language;
     const effectiveMode = mode === 'dataset' && activeDatasetId ? 'dataset' : 'global';
     const tempUserMsg: ChatMsg = {
       _id: `tmp_${Date.now()}`,
       role: 'user',
       content: trimmed,
-      language,
+      language: requestLang,
       mode: effectiveMode,
       inputSource: source,
       createdAt: new Date().toISOString(),
     };
 
+    // Stop any previous speech before sending a new question
+    stopSpeaking();
+    setTtsError('');
     setMessages((prev) => [...prev, tempUserMsg]);
     setInput('');
     setVoicePreview('');
@@ -220,7 +317,7 @@ export const AskMayaPage: React.FC = () => {
         datasetId: effectiveMode === 'dataset' ? activeDatasetId || undefined : undefined,
         versionId: effectiveMode === 'dataset' ? activeVersionId || undefined : undefined,
         conversationId: conversationId || undefined,
-        language,
+        language: requestLang,
         inputSource: source,
       });
 
@@ -228,15 +325,34 @@ export const AskMayaPage: React.FC = () => {
         setConversationId(res.conversation._id);
       }
 
-      const assistantMsg: ChatMsg = res.assistantMessage;
+      const assistantMsg: ChatMsg = {
+        ...res.assistantMessage,
+        spokenText: res.spokenText || res.assistantMessage?.content,
+        language: res.assistantMessage?.language || requestLang,
+      };
       setMessages((prev) => [...prev.slice(0, -1), res.userMessage, assistantMsg]);
       refetchConvs();
 
-      if ((source === 'voice' || autoSpeak) && assistantMsg?.content) {
-        speakText(assistantMsg._id, assistantMsg.content, assistantMsg.language || language);
+      // Auto-speak only if not already spoken, user didn't switch language mid-request,
+      // and either voice input was used or autoSpeak is enabled.
+      const shouldSpeak =
+        assistantMsg?._id &&
+        assistantMsg.content &&
+        lastAutoSpokenIdRef.current !== assistantMsg._id &&
+        languageRef.current === assistantMsg.language &&
+        (source === 'voice' || autoSpeakRef.current);
+
+      if (shouldSpeak) {
+        lastAutoSpokenIdRef.current = assistantMsg._id;
+        speakText(assistantMsg._id, assistantMsg.spokenText || assistantMsg.content, assistantMsg.language);
       }
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error || 'Could not process query.';
+      const resp = err as { response?: { data?: { error?: string } }; message?: string };
+      const msg =
+        resp?.response?.data?.error ||
+        (resp?.message && /network/i.test(resp.message)
+          ? 'Network connection failed. Please check your connection and try again.'
+          : 'Could not generate a response from MAYA right now.');
       pushNotification('MAYA Error', msg, 'error');
       setMessages((prev) => prev.slice(0, -1));
     } finally {
@@ -246,16 +362,26 @@ export const AskMayaPage: React.FC = () => {
 
   const startVoiceRecording = async () => {
     setVoiceError('');
+    stopSpeaking();
+
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         setVoiceError('Microphone recording is not supported in this browser environment.');
         return;
       }
+      if (typeof MediaRecorder === 'undefined') {
+        setVoiceError('Audio recording is not supported by this browser.');
+        return;
+      }
+
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
         ? 'audio/webm;codecs=opus'
-        : 'audio/webm';
-      const recorder = new MediaRecorder(stream, { mimeType });
+        : MediaRecorder.isTypeSupported('audio/webm')
+          ? 'audio/webm'
+          : '';
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      const recordingLang = language;
       audioChunksRef.current = [];
 
       recorder.ondataavailable = (ev) => {
@@ -264,23 +390,27 @@ export const AskMayaPage: React.FC = () => {
 
       recorder.onstop = async () => {
         stream.getTracks().forEach((track) => track.stop());
-        const blob = new Blob(audioChunksRef.current, { type: mimeType });
+        const blob = new Blob(audioChunksRef.current, { type: mimeType || 'audio/webm' });
         if (blob.size < 200) {
           setVoiceError('Recording was too short. Please speak clearly and try again.');
           return;
         }
         setTranscribing(true);
         try {
-          const result = await api.transcribeVoice(blob, language);
-          if (result.text) {
-            setVoicePreview(result.text);
+          const result = await api.transcribeVoice(blob, recordingLang);
+          const transcribed = (result?.text || '').trim();
+          if (transcribed) {
+            setVoicePreview(transcribed);
           } else {
-            setVoiceError('No speech was detected in the recording.');
+            setVoiceError('No speech was detected in the recording. Please try speaking closer to the microphone.');
           }
         } catch (err: unknown) {
+          const resp = err as { response?: { data?: { error?: string } }; message?: string };
           const msg =
-            (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
-            'Speech transcription failed.';
+            resp?.response?.data?.error ||
+            (resp?.message && /network/i.test(resp.message)
+              ? 'Network error during speech transcription. Please check your connection.'
+              : 'Speech transcription failed. Please try again.');
           setVoiceError(msg);
         } finally {
           setTranscribing(false);
@@ -290,8 +420,17 @@ export const AskMayaPage: React.FC = () => {
       mediaRecorderRef.current = recorder;
       recorder.start();
       setRecording(true);
-    } catch {
-      setVoiceError('Microphone access was denied. Please grant microphone permissions in your browser settings.');
+    } catch (err: unknown) {
+      const name = (err as { name?: string })?.name || '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        setVoiceError(
+          'Microphone permission was denied. Please allow microphone access in your browser site settings and try again.'
+        );
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        setVoiceError('No microphone was found on this device. Please connect a microphone and try again.');
+      } else {
+        setVoiceError('Could not access the microphone. Please check your browser audio permissions.');
+      }
     }
   };
 
@@ -303,15 +442,28 @@ export const AskMayaPage: React.FC = () => {
   };
 
   const handleTranslateMessage = async (msg: ChatMsg, targetLang: string) => {
+    if (speakingMsgId === msg._id || preparingMsgId === msg._id) {
+      stopSpeaking();
+    }
     setTranslatingId(msg._id);
+    setTtsError('');
     try {
       const res = await api.translateText(msg.content, targetLang);
+      const targetObj = getLanguageConfig(targetLang);
       setMessages((prev) =>
-        prev.map((m) => (m._id === msg._id ? { ...m, content: res.translatedText, language: targetLang } : m))
+        prev.map((m) =>
+          m._id === msg._id
+            ? { ...m, content: res.translatedText, spokenText: res.translatedText, language: targetObj.code }
+            : m
+        )
       );
-      pushNotification('Translated', `Message translated to ${LANGUAGES.find((l) => l.code === targetLang)?.name || targetLang}.`, 'success');
+      pushNotification(
+        'Translated',
+        `Message translated to ${targetObj.name} (${targetObj.locale}). Click Speak to hear it in ${targetObj.name}.`,
+        'success'
+      );
     } catch {
-      pushNotification('Translation Error', 'Could not translate message.', 'error');
+      pushNotification('Translation Error', 'Could not translate message. Please try again.', 'error');
     } finally {
       setTranslatingId(null);
     }
@@ -329,6 +481,7 @@ export const AskMayaPage: React.FC = () => {
           _id: `rep_${Date.now()}`,
           role: 'assistant',
           content: res.report.content,
+          spokenText: res.report.content,
           language,
           mode: 'dataset',
           inputSource: 'text',
@@ -346,13 +499,37 @@ export const AskMayaPage: React.FC = () => {
   const handleDeleteConversation = async (id: string) => {
     await api.deleteConversation(id);
     if (conversationId === id) {
+      stopSpeaking();
       setConversationId(null);
       setMessages([]);
     }
     refetchConvs();
   };
 
-  const activeLangObj = LANGUAGES.find((l) => l.code === language) || LANGUAGES[0];
+  const activeLangObj = getLanguageConfig(language);
+
+  const voiceBadgeStyles =
+    voiceStatus.status === 'browser_ready'
+      ? 'bg-[#172824] border-[#28473F] text-[#7FC4AF]'
+      : voiceStatus.status === 'backend_ready'
+        ? 'bg-[#282217] border-[#4A3B21] text-[#D6A84B]'
+        : voiceStatus.status === 'unavailable'
+          ? 'bg-[#3B1E22] border-[#5C2B31] text-[#F5A3A9]'
+          : 'bg-[#191B20] border-[#2E323B] text-[#A6AAB3]';
+
+  const voiceBadgeText =
+    voiceStatus.status === 'browser_ready'
+      ? `${t('voice_ready_browser')} (${activeLangObj.locale})`
+      : voiceStatus.status === 'backend_ready'
+        ? `${t('voice_ready_backend')} (${activeLangObj.locale})`
+        : voiceStatus.status === 'unavailable'
+          ? `${t('voice_unavailable')} (${activeLangObj.locale})`
+          : `Checking voice...`;
+
+  const localizedPrompts =
+    mode === 'dataset'
+      ? [activeLangObj.sampleQuestion, ...DATASET_PROMPTS.filter((p) => p !== activeLangObj.sampleQuestion).slice(0, 3)]
+      : [activeLangObj.sampleQuestion, ...GLOBAL_PROMPTS];
 
   return (
     <div className="h-[calc(100vh-7.5rem)] flex flex-col lg:flex-row gap-5">
@@ -365,6 +542,7 @@ export const AskMayaPage: React.FC = () => {
           <button
             type="button"
             onClick={() => {
+              stopSpeaking();
               setConversationId(null);
               setMessages([]);
             }}
@@ -382,7 +560,10 @@ export const AskMayaPage: React.FC = () => {
             convListData.conversations.map((c: any) => (
               <div
                 key={c._id}
-                onClick={() => setConversationId(c._id)}
+                onClick={() => {
+                  stopSpeaking();
+                  setConversationId(c._id);
+                }}
                 className={`p-3 cursor-pointer flex items-start justify-between gap-2 transition-colors ${
                   conversationId === c._id ? 'bg-[#24272E] border-l-2 border-[#D6A84B]' : 'hover:bg-[#24272E]/50'
                 }`}
@@ -431,6 +612,36 @@ export const AskMayaPage: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Voice Availability Status Indicator */}
+            <div
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium ${voiceBadgeStyles}`}
+              title={voiceStatus.detail}
+              aria-label={`Voice status: ${voiceStatus.detail}`}
+            >
+              {voiceStatus.status === 'unavailable' ? (
+                <AlertCircle className="w-3 h-3 shrink-0" />
+              ) : voiceStatus.status === 'loading' ? (
+                <Loader2 className="w-3 h-3 shrink-0 animate-spin" />
+              ) : (
+                <CheckCircle2 className="w-3 h-3 shrink-0" />
+              )}
+              <span>{voiceBadgeText}</span>
+            </div>
+
+            {/* Active Conversation Language Selector (synced globally) */}
+            <select
+              aria-label="Assistant Language"
+              value={language}
+              onChange={(e) => setLanguage(e.target.value)}
+              className="bg-[#101114] border border-[#2E323B] rounded-md px-2 py-1 text-xs text-[#F2F3F5] focus:outline-none focus:border-[#D6A84B]"
+            >
+              {LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.name} ({l.nativeName})
+                </option>
+              ))}
+            </select>
+
             {/* Explicit Mode Switch */}
             <div className="inline-flex rounded-md bg-[#101114] border border-[#2E323B] p-0.5">
               <button
@@ -471,23 +682,74 @@ export const AskMayaPage: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                if (speakingMsgId) stopSpeaking();
+                if (speakingMsgId || preparingMsgId) stopSpeaking();
                 setAutoSpeak((v) => !v);
               }}
               className="btn-secondary py-1.5 text-xs"
-              title="Toggle spoken responses"
+              title="Toggle automatic spoken responses"
+              aria-label={autoSpeak ? t('voice_muted') : t('voice_on')}
             >
               {autoSpeak ? <Volume2 className="w-3.5 h-3.5 text-[#D6A84B]" /> : <VolumeX className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">{autoSpeak ? 'Voice On' : 'Muted'}</span>
+              <span className="hidden sm:inline">{autoSpeak ? t('voice_on') : t('voice_muted')}</span>
             </button>
 
-            {speakingMsgId && (
+            {(speakingMsgId || preparingMsgId) && (
               <button type="button" onClick={stopSpeaking} className="btn-danger py-1.5 text-xs">
                 <Square className="w-3 h-3 fill-current" /> {t('tts_stop')}
               </button>
             )}
           </div>
         </div>
+
+        {/* Latin / Voice Provider Notice */}
+        {(activeLangObj.code === 'la' || voiceStatus.status === 'unavailable') && (
+          <div className="px-5 py-2 border-b border-[#2A2D35] bg-[#191B20] flex items-center justify-between gap-2 text-[11px] text-[#A6AAB3]">
+            <div className="flex items-center gap-2">
+              <Info className="w-3.5 h-3.5 text-[#D6A84B] shrink-0" />
+              <span>{voiceStatus.detail}</span>
+            </div>
+          </div>
+        )}
+
+        {/* TTS Error Banner */}
+        {ttsError && (
+          <div className="px-5 py-2.5 border-b border-[#5C2B31] bg-[#3B1E22]/70 flex items-center justify-between gap-3 text-xs text-[#F5A3A9]">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{ttsError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTtsError('')}
+              className="text-[#F5A3A9] hover:text-white p-0.5"
+              aria-label="Dismiss voice notice"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Active Playback Status Strip */}
+        {(speakingMsgId || preparingMsgId) && (
+          <div className="px-5 py-1.5 border-b border-[#2A2D35] bg-[#191B20] flex items-center justify-between text-[11px] text-[#D6A84B]">
+            <span className="flex items-center gap-2">
+              {preparingMsgId ? (
+                <>
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  {t('tts_synthesizing')} ({activeLangObj.locale})
+                </>
+              ) : (
+                <>
+                  <Volume2 className="w-3.5 h-3.5 animate-pulse" />
+                  Speaking {activeVoiceMeta ? `via ${activeVoiceMeta}` : `in ${activeLangObj.name}`}
+                </>
+              )}
+            </span>
+            <button type="button" onClick={stopSpeaking} className="text-[#F5A3A9] hover:underline">
+              {t('tts_stop')}
+            </button>
+          </div>
+        )}
 
         {/* Message Stream */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
@@ -502,12 +764,12 @@ export const AskMayaPage: React.FC = () => {
                 </h2>
                 <p className="text-xs text-[#A6AAB3] mt-1">
                   {mode === 'dataset'
-                    ? 'Every dataset answer is computed from verified backend queries — zero invented numbers.'
-                    : 'Ask general analytics, data engineering, or business intelligence questions.'}
+                    ? `Speaking and responding in ${activeLangObj.name} (${activeLangObj.nativeName}).`
+                    : `Global Knowledge Mode · Text and voice set to ${activeLangObj.name} (${activeLangObj.nativeName}).`}
                 </p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
-                {(mode === 'dataset' ? DATASET_PROMPTS : GLOBAL_PROMPTS).map((prompt) => (
+                {localizedPrompts.map((prompt) => (
                   <button
                     key={prompt}
                     type="button"
@@ -520,89 +782,118 @@ export const AskMayaPage: React.FC = () => {
               </div>
             </div>
           ) : (
-            messages.map((msg) => (
-              <div key={msg._id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div
-                  className={`max-w-[88%] lg:max-w-[78%] rounded-lg p-4 space-y-3 ${
-                    msg.role === 'user'
-                      ? 'bg-[#24272E] border border-[#383C46] text-[#F2F3F5]'
-                      : 'bg-[#14161A] border border-[#2A2D35] text-[#F2F3F5]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-4 text-[10px] uppercase tracking-wider text-[#A6AAB3]">
-                    <span className="flex items-center gap-1.5">
-                      <span className={msg.role === 'assistant' ? 'text-[#D6A84B] font-semibold' : ''}>
-                        {msg.role === 'assistant' ? 'MAYA Analyst' : 'You'}
+            messages.map((msg) => {
+              const msgLangObj = getLanguageConfig(msg.language || language);
+              const isThisSpeaking = speakingMsgId === msg._id;
+              const isThisPreparing = preparingMsgId === msg._id;
+              return (
+                <div key={msg._id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  <div
+                    className={`max-w-[88%] lg:max-w-[78%] rounded-lg p-4 space-y-3 ${
+                      msg.role === 'user'
+                        ? 'bg-[#24272E] border border-[#383C46] text-[#F2F3F5]'
+                        : 'bg-[#14161A] border border-[#2A2D35] text-[#F2F3F5]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-4 text-[10px] uppercase tracking-wider text-[#A6AAB3]">
+                      <span className="flex items-center gap-1.5">
+                        <span className={msg.role === 'assistant' ? 'text-[#D6A84B] font-semibold' : ''}>
+                          {msg.role === 'assistant' ? 'MAYA Analyst' : 'You'}
+                        </span>
+                        <span>•</span>
+                        <span>{msgLangObj.locale}</span>
+                        <span>•</span>
+                        <span>{msg.mode === 'dataset' ? 'Dataset Grounded' : 'Global Knowledge'}</span>
+                        {msg.inputSource === 'voice' && <span>• Voice</span>}
                       </span>
-                      <span>•</span>
-                      <span>{msg.mode === 'dataset' ? 'Dataset Grounded' : 'Global Knowledge'}</span>
-                      {msg.inputSource === 'voice' && <span>• Voice</span>}
-                    </span>
-                    <span>{new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                  </div>
-
-                  {msg.role === 'assistant' ? (
-                    <FormattedMessage content={msg.content} />
-                  ) : (
-                    <div className="text-sm leading-relaxed whitespace-pre-wrap text-[#F2F3F5]">{msg.content}</div>
-                  )}
-
-                  {msg.chartData && (
-                    <div className="pt-2">
-                      <DynamicChart widget={msg.chartData} height={240} compact />
+                      <span>
+                        {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
                     </div>
-                  )}
 
-                  {msg.role === 'assistant' && (
-                    <div className="pt-2 border-t border-[#24272E] flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => speakText(msg._id, msg.content, msg.language || language)}
-                        className="btn-ghost py-1 px-2 text-[11px]"
-                      >
-                        <RotateCcw className="w-3 h-3 text-[#D6A84B]" /> {t('tts_replay')}
-                      </button>
+                    {msg.role === 'assistant' ? (
+                      <FormattedMessage content={msg.content} />
+                    ) : (
+                      <div className="text-sm leading-relaxed whitespace-pre-wrap text-[#F2F3F5]">{msg.content}</div>
+                    )}
 
-                      {speakingMsgId === msg._id && (
-                        <button type="button" onClick={stopSpeaking} className="btn-ghost py-1 px-2 text-[11px] text-[#F5A3A9]">
-                          <Square className="w-3 h-3 fill-current" /> {t('tts_stop')}
-                        </button>
-                      )}
-
-                      <div className="inline-flex items-center gap-1 ml-auto">
-                        <Languages className="w-3 h-3 text-[#A6AAB3]" />
-                        <select
-                          aria-label="Translate message"
-                          disabled={translatingId === msg._id}
-                          defaultValue=""
-                          onChange={(e) => {
-                            if (e.target.value) handleTranslateMessage(msg, e.target.value);
-                            e.target.value = '';
-                          }}
-                          className="bg-[#101114] border border-[#2E323B] rounded px-2 py-0.5 text-[11px] text-[#A6AAB3] focus:outline-none focus:border-[#D6A84B]"
-                        >
-                          <option value="">
-                            {translatingId === msg._id ? 'Translating...' : `${t('translate_btn')}...`}
-                          </option>
-                          {LANGUAGES.map((l) => (
-                            <option key={l.code} value={l.code}>
-                              {l.name} ({l.nativeName})
-                            </option>
-                          ))}
-                        </select>
+                    {msg.chartData && (
+                      <div className="pt-2">
+                        <DynamicChart widget={msg.chartData} height={240} compact />
                       </div>
-                    </div>
-                  )}
+                    )}
+
+                    {msg.role === 'assistant' && (
+                      <div className="pt-2 border-t border-[#24272E] flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            isThisSpeaking || isThisPreparing
+                              ? stopSpeaking()
+                              : speakText(msg._id, msg.spokenText || msg.content, msgLangObj.code)
+                          }
+                          className="btn-ghost py-1 px-2 text-[11px]"
+                          aria-label={isThisSpeaking || isThisPreparing ? t('tts_stop') : `${t('tts_speak')} in ${msgLangObj.name}`}
+                        >
+                          {isThisPreparing ? (
+                            <>
+                              <Loader2 className="w-3 h-3 animate-spin text-[#D6A84B]" /> {t('tts_synthesizing')}
+                            </>
+                          ) : isThisSpeaking ? (
+                            <>
+                              <Square className="w-3 h-3 fill-current text-[#F5A3A9]" /> {t('tts_stop')}
+                            </>
+                          ) : (
+                            <>
+                              <Play className="w-3 h-3 text-[#D6A84B]" /> {t('tts_speak')} ({msgLangObj.code.toUpperCase()})
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => speakText(msg._id, msg.spokenText || msg.content, msgLangObj.code)}
+                          className="btn-ghost py-1 px-2 text-[11px]"
+                          aria-label={`${t('tts_replay')} in ${msgLangObj.name}`}
+                        >
+                          <RotateCcw className="w-3 h-3 text-[#D6A84B]" /> {t('tts_replay')}
+                        </button>
+
+                        <div className="inline-flex items-center gap-1 ml-auto">
+                          <Languages className="w-3 h-3 text-[#A6AAB3]" />
+                          <select
+                            aria-label="Translate message"
+                            disabled={translatingId === msg._id}
+                            defaultValue=""
+                            onChange={(e) => {
+                              if (e.target.value) handleTranslateMessage(msg, e.target.value);
+                              e.target.value = '';
+                            }}
+                            className="bg-[#101114] border border-[#2E323B] rounded px-2 py-0.5 text-[11px] text-[#A6AAB3] focus:outline-none focus:border-[#D6A84B]"
+                          >
+                            <option value="">
+                              {translatingId === msg._id ? 'Translating...' : `${t('translate_btn')}...`}
+                            </option>
+                            {LANGUAGES.map((l) => (
+                              <option key={l.code} value={l.code}>
+                                {l.name} ({l.nativeName})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
 
           {sending && (
             <div className="flex justify-start">
               <div className="bg-[#14161A] border border-[#2A2D35] rounded-lg px-4 py-3 text-xs text-[#A6AAB3] flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-[#D6A84B] animate-pulse" />
-                MAYA is computing analytics and composing response...
+                MAYA is computing analytics and responding in {activeLangObj.name} ({activeLangObj.locale})...
               </div>
             </div>
           )}
@@ -616,7 +907,7 @@ export const AskMayaPage: React.FC = () => {
               <div className="flex items-center justify-between text-xs text-[#D6A84B]">
                 <span className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse" />
-                  Recording voice input... speak clearly
+                  {t('voice_recording')} ({activeLangObj.name} · {activeLangObj.recognitionLocale})
                 </span>
                 <button type="button" onClick={stopVoiceRecording} className="btn-danger py-1 px-2.5 text-xs">
                   <Square className="w-3 h-3 fill-current" /> {t('voice_stop')}
@@ -624,10 +915,21 @@ export const AskMayaPage: React.FC = () => {
               </div>
             )}
             {transcribing && (
-              <div className="text-xs text-[#A6AAB3]">{t('voice_transcribing')}</div>
+              <div className="text-xs text-[#A6AAB3] flex items-center gap-2">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D6A84B]" />
+                {t('voice_transcribing')} ({activeLangObj.recognitionLocale})
+              </div>
             )}
             {voiceError && (
-              <div className="text-xs text-[#F5A3A9]">{voiceError}</div>
+              <div className="flex items-center justify-between gap-2 text-xs text-[#F5A3A9]">
+                <span className="flex items-center gap-1.5">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  {voiceError}
+                </span>
+                <button type="button" onClick={() => setVoiceError('')} aria-label="Dismiss error">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             )}
             {voicePreview && (
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -642,7 +944,15 @@ export const AskMayaPage: React.FC = () => {
                   onClick={() => sendQuestion(voicePreview, 'voice')}
                   className="btn-primary py-1.5 text-xs shrink-0"
                 >
-                  <Send className="w-3.5 h-3.5" /> Send Voice Question
+                  <Send className="w-3.5 h-3.5" /> {t('voice_send')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVoicePreview('')}
+                  className="btn-secondary py-1.5 text-xs shrink-0"
+                  aria-label="Discard transcription"
+                >
+                  <X className="w-3.5 h-3.5" />
                 </button>
               </div>
             )}
@@ -666,7 +976,11 @@ export const AskMayaPage: React.FC = () => {
                 ? 'bg-[#3B1E22] border-[#5C2B31] text-[#F5A3A9]'
                 : 'bg-[#191B20] border-[#2E323B] text-[#D6A84B] hover:border-[#D6A84B]'
             }`}
-            title={recording ? t('voice_stop') : t('voice_start')}
+            title={
+              recording
+                ? t('voice_stop')
+                : `${t('voice_start')} (${activeLangObj.name} · ${activeLangObj.recognitionLocale})`
+            }
             aria-label={recording ? t('voice_stop') : t('voice_start')}
           >
             {recording ? <Square className="w-4 h-4 fill-current" /> : <Mic className="w-4 h-4" />}
@@ -677,8 +991,8 @@ export const AskMayaPage: React.FC = () => {
             onChange={(e) => setInput(e.target.value)}
             placeholder={
               mode === 'dataset'
-                ? 'Ask MAYA about columns, missing values, distributions, or reports...'
-                : 'Ask MAYA any general analytics or knowledge question...'
+                ? `Ask MAYA about your dataset in ${activeLangObj.name} (${activeLangObj.locale})...`
+                : `Ask MAYA a global question in ${activeLangObj.name} (${activeLangObj.locale})...`
             }
             className="matte-input flex-1"
           />

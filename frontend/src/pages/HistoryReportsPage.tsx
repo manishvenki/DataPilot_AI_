@@ -20,6 +20,21 @@ import { api, triggerBlobDownload } from '../lib/api';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LANGUAGES } from '../i18n/translations';
 
+function formatAuditDetails(details: unknown): string {
+  if (!details || typeof details !== 'object') return '—';
+  const entries = Object.entries(details as Record<string, unknown>).filter(
+    ([k, v]) => v !== undefined && v !== null && !/Id$/i.test(k) && k !== '_id'
+  );
+  if (entries.length === 0) return 'Completed';
+  return entries
+    .map(([k, v]) => {
+      const label = k.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').trim();
+      const cap = label.charAt(0).toUpperCase() + label.slice(1);
+      return `${cap}: ${typeof v === 'object' ? 'Updated' : String(v)}`;
+    })
+    .join(' · ');
+}
+
 export const HistoryReportsPage: React.FC = () => {
   const { setActiveDatasetId, refreshDatasets, pushNotification, t, globalSearch } = useApp();
   const navigate = useNavigate();
@@ -104,7 +119,7 @@ export const HistoryReportsPage: React.FC = () => {
     { id: 'dashboards', label: `Dashboards (${data?.dashboardSnapshots?.length || 0})`, icon: LayoutDashboard },
     { id: 'conversations', label: `Conversations (${data?.conversations?.length || 0})`, icon: MessageSquare },
     { id: 'reports', label: `Reports & Exports (${data?.reports?.length || 0})`, icon: FileDown },
-    { id: 'audit', label: `Manual Inserts & Audit (${data?.auditLogs?.length || 0})`, icon: ClipboardList },
+    { id: 'audit', label: `Activity Log (${data?.auditLogs?.length || 0})`, icon: ClipboardList },
   ];
 
   return (
@@ -389,7 +404,7 @@ export const HistoryReportsPage: React.FC = () => {
                       }}
                       className="btn-secondary py-1.5 text-xs"
                     >
-                      <Download className="w-3.5 h-3.5" /> JSON
+                      <Download className="w-3.5 h-3.5" /> Download
                     </button>
                   </div>
                 ))
@@ -513,18 +528,18 @@ export const HistoryReportsPage: React.FC = () => {
                   <thead className="bg-[#14161A] border-b border-[#2A2D35] text-[#A6AAB3]">
                     <tr>
                       <th className="py-2.5 px-4">Action</th>
-                      <th className="py-2.5 px-4">Resource</th>
-                      <th className="py-2.5 px-4">Details</th>
+                      <th className="py-2.5 px-4">Category</th>
+                      <th className="py-2.5 px-4">Summary</th>
                       <th className="py-2.5 px-4">Timestamp</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#24272E]">
                     {(data?.auditLogs || []).map((log: any) => (
                       <tr key={log._id} className="hover:bg-[#24272E]/40">
-                        <td className="py-2.5 px-4 font-medium text-[#D6A84B]">{log.action?.replace(/_/g, ' ')}</td>
-                        <td className="py-2.5 px-4 uppercase text-[#A6AAB3]">{log.resourceType}</td>
+                        <td className="py-2.5 px-4 font-medium text-[#D6A84B] capitalize">{log.action?.replace(/_/g, ' ')}</td>
+                        <td className="py-2.5 px-4 capitalize text-[#A6AAB3]">{log.resourceType?.replace(/_/g, ' ')}</td>
                         <td className="py-2.5 px-4 text-[#F2F3F5] max-w-md truncate">
-                          {JSON.stringify(log.details || {})}
+                          {formatAuditDetails(log.details)}
                         </td>
                         <td className="py-2.5 px-4 text-[#A6AAB3]">{new Date(log.createdAt).toLocaleString()}</td>
                       </tr>

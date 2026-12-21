@@ -151,7 +151,7 @@ export const DataGrid: React.FC<DataGridProps> = ({
         }
 
         if (val === null || val === undefined || val === '') {
-          return <span className="text-[#5A5F6B] italic text-[11px]">null</span>;
+          return <span className="text-[#5A5F6B] italic text-[11px]">Empty</span>;
         }
         return (
           <span className="text-xs text-[#F2F3F5] whitespace-nowrap max-w-[240px] truncate block" title={String(val)}>

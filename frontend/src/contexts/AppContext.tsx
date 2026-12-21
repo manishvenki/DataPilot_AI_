@@ -1,6 +1,12 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { api, DatasetItem } from '../lib/api';
-import { translateUI } from '../i18n/translations';
+import {
+  getLanguageConfig,
+  isSupportedLanguageCode,
+  translateUI,
+  type LanguageOption,
+} from '../i18n/translations';
+import { ttsService } from '../lib/ttsAdapter';
 
 export interface AuthUser {
   id: string;
@@ -28,6 +34,7 @@ interface AppContextValue {
   activeDataset: DatasetItem | null;
   activeVersionId: string | null;
   language: string;
+  languageConfig: LanguageOption;
   globalSearch: string;
   notifications: NotificationItem[];
   t: (key: string) => string;
@@ -52,9 +59,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     () => localStorage.getItem('maya_active_dataset_id')
   );
   const [activeVersionId, setActiveVersionIdState] = useState<string | null>(null);
-  const [language, setLanguageState] = useState<string>(
-    () => localStorage.getItem('maya_language') || 'en'
-  );
+  const [language, setLanguageState] = useState<string>(() => {
+    const saved = localStorage.getItem('maya_language');
+    return saved && isSupportedLanguageCode(saved) ? getLanguageConfig(saved).code : 'en';
+  });
   const [globalSearch, setGlobalSearch] = useState('');
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
@@ -144,10 +152,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveVersionIdState(versionId);
   }, []);
 
+  useEffect(() => {
+    const cfg = getLanguageConfig(language);
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = cfg.locale;
+    }
+  }, [language]);
+
   const setLanguage = useCallback((code: string) => {
-    setLanguageState(code);
-    localStorage.setItem('maya_language', code);
-    api.updatePreferences({ preferredLanguage: code }).catch(() => {});
+    const cfg = getLanguageConfig(code);
+    // Stop any currently playing speech immediately when switching languages
+    ttsService.stop();
+    setLanguageState(cfg.code);
+    localStorage.setItem('maya_language', cfg.code);
+    api.updatePreferences({ preferredLanguage: cfg.code }).catch(() => {});
   }, []);
 
   const setAuthSession = useCallback(
@@ -168,6 +186,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [refreshDatasets]);
 
   const t = useCallback((key: string) => translateUI(language, key), [language]);
+  const languageConfig = getLanguageConfig(language);
 
   const activeDataset = datasets.find((d) => d._id === activeDatasetId) || null;
 
@@ -181,6 +200,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeDataset,
         activeVersionId,
         language,
+        languageConfig,
         globalSearch,
         notifications,
         t,

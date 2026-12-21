@@ -188,7 +188,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               {user?.organization || 'MAYA Enterprise'}
             </div>
             <div className="mt-0.5 text-[11px] text-[#7A7F8A] truncate">
-              {datasets.length} dataset{datasets.length === 1 ? '' : 's'} persisted
+              {datasets.length} saved dataset{datasets.length === 1 ? '' : 's'}
             </div>
           </div>
         </div>

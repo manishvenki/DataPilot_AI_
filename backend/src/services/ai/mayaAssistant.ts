@@ -7,18 +7,43 @@ import { runDatasetScan } from '../scannerService.js';
 import { computeDashboardAnalytics, DashboardWidget } from '../analyticsService.js';
 import { isNullLike, parseNumericValue } from '../schemaService.js';
 import { geminiGenerateText } from './geminiService.js';
-import { getLanguageInfo, MAYA_CORE_SYSTEM_INSTRUCTION } from './aiProvider.js';
+import {
+  buildLanguageResponseDirective,
+  buildMayaSystemInstruction,
+  getLanguageInfo,
+} from './aiProvider.js';
 import { groqFastInference } from './groqService.js';
 
 export interface MayaAssistantResponse {
   answer: string;
+  spokenText: string;
   mode: 'dataset' | 'global';
   language: string;
+  locale: string;
   toolsUsed: string[];
   computedMetrics?: Record<string, unknown>;
   chartData?: DashboardWidget;
   suggestedAction?: { type: string; params: Record<string, unknown> };
   aiProvider: string;
+}
+
+export function formatTextForSpeech(text: string): string {
+  return text
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/!\[[^\]]*\]\([^)]+\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/_([^_]+)_/g, '$1')
+    .replace(/~~([^~]+)~~/g, '$1')
+    .replace(/^\s*[-•]\s+/gm, '')
+    .replace(/[#*>|~]+/g, ' ')
+    .replace(/\s+([.,;:!?।。！？])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function findMatchingColumns(question: string, columns: IColumnDefinition[]): IColumnDefinition[] {
@@ -286,41 +311,45 @@ export async function askMayaAssistant(params: {
   conversationHistory?: Array<{ role: string; content: string }>;
 }): Promise<MayaAssistantResponse> {
   const lang = getLanguageInfo(params.language);
+  const systemInstruction = buildMayaSystemInstruction(lang.code);
+  const languageDirective = buildLanguageResponseDirective(lang);
+
   const historySnippet = (params.conversationHistory || [])
     .slice(-6)
     .map((m) => `${m.role === 'user' ? 'User' : 'MAYA'}: ${m.content.slice(0, 400)}`)
     .join('\n');
 
-  const languageDirective =
-    lang.code === 'en'
-      ? 'Respond in clear, professional English.'
-      : lang.code === 'la'
-        ? 'Respond in clear, formal Latin (Latina). Keep exact dataset column names unchanged in quotes.'
-        : `Respond naturally and professionally in ${lang.name} (${lang.nativeName}). Keep exact dataset column names unchanged.`;
-
   // GLOBAL MODE (general knowledge or no dataset selected)
   if (params.mode === 'global' || !params.datasetId) {
-    const globalPrompt = `${historySnippet ? `RECENT CONVERSATION:\n${historySnippet}\n\n` : ''}USER QUESTION (Global Knowledge Mode — no active dataset context):
+    const globalPrompt = `${historySnippet ? `RECENT CONVERSATION:\n${historySnippet}\n\n` : ''}SELECTED LANGUAGE: ${lang.name} (${lang.nativeName})
+SELECTED LOCALE: ${lang.locale}
+
+USER QUESTION (Global Knowledge Mode — no active dataset context):
 ${params.question}
 
-${languageDirective}
-Provide a clear, accurate, executive-grade response.`;
+RESPONSE RULES:
+- ${languageDirective}
+- Keep your response clear, accurate, conversational, and suitable for both reading and voice playback.`;
 
     try {
-      const res = await geminiGenerateText(globalPrompt, MAYA_CORE_SYSTEM_INSTRUCTION, 0.35);
+      const res = await geminiGenerateText(globalPrompt, systemInstruction, 0.35);
       return {
         answer: res.text,
+        spokenText: formatTextForSpeech(res.text),
         mode: 'global',
         language: lang.code,
+        locale: lang.locale,
         toolsUsed: ['gemini_global_knowledge'],
         aiProvider: `gemini:${res.model}`,
       };
     } catch {
-      const fallback = await groqFastInference(globalPrompt, MAYA_CORE_SYSTEM_INSTRUCTION);
+      const fallback = await groqFastInference(globalPrompt, systemInstruction);
       return {
         answer: fallback,
+        spokenText: formatTextForSpeech(fallback),
         mode: 'global',
         language: lang.code,
+        locale: lang.locale,
         toolsUsed: ['groq_global_knowledge'],
         aiProvider: 'groq',
       };
@@ -330,7 +359,10 @@ Provide a clear, accurate, executive-grade response.`;
   // DATASET MODE — compute verified analytics from MongoDB first!
   const analytics = await executeBackendAnalyticsTools(params.question, params.datasetId, params.versionId);
 
-  const datasetPrompt = `${historySnippet ? `RECENT CONVERSATION:\n${historySnippet}\n\n` : ''}ACTIVE DATASET VERIFIED BACKEND ANALYTICS (100% REAL COMPUTED DATA — USE ONLY THESE EXACT NUMBERS):
+  const datasetPrompt = `${historySnippet ? `RECENT CONVERSATION:\n${historySnippet}\n\n` : ''}SELECTED LANGUAGE: ${lang.name} (${lang.nativeName})
+SELECTED LOCALE: ${lang.locale}
+
+ACTIVE DATASET VERIFIED BACKEND ANALYTICS (100% REAL COMPUTED DATA — USE ONLY THESE EXACT NUMBERS):
 ${JSON.stringify(analytics.computedContext, null, 2)}
 
 USER QUESTION:
@@ -338,17 +370,20 @@ ${params.question}
 
 INSTRUCTIONS:
 1. Answer directly using ONLY the verified numbers and schema above. Never guess or invent any statistic.
-2. When asked for column count or row count, state the exact number clearly in the very first sentence (e.g., "Your dataset has X detected non-empty columns...").
+2. When asked for column count or row count, state the exact number clearly in the very first sentence.
 3. If the user asks for a summary report, structure it with clean Markdown headings, key KPIs, notable distributions, data quality observations, and recommended next actions.
-4. Keep dataset column names in their original form (do not translate column names).
-5. ${languageDirective}`;
+4. Preserve dataset column names, proper names, dates, numbers, and technical terms accurately.
+5. ${languageDirective}
+6. Ensure the written answer contains the exact same information suitable for spoken playback.`;
 
   try {
-    const res = await geminiGenerateText(datasetPrompt, MAYA_CORE_SYSTEM_INSTRUCTION, 0.2);
+    const res = await geminiGenerateText(datasetPrompt, systemInstruction, 0.2);
     return {
       answer: res.text,
+      spokenText: formatTextForSpeech(res.text),
       mode: 'dataset',
       language: lang.code,
+      locale: lang.locale,
       toolsUsed: analytics.toolsUsed,
       computedMetrics: {
         datasetName: analytics.datasetName,
@@ -360,11 +395,13 @@ INSTRUCTIONS:
       aiProvider: `gemini:${res.model}`,
     };
   } catch {
-    const fallback = await groqFastInference(datasetPrompt, MAYA_CORE_SYSTEM_INSTRUCTION);
+    const fallback = await groqFastInference(datasetPrompt, systemInstruction);
     return {
       answer: fallback,
+      spokenText: formatTextForSpeech(fallback),
       mode: 'dataset',
       language: lang.code,
+      locale: lang.locale,
       toolsUsed: analytics.toolsUsed,
       computedMetrics: {
         datasetName: analytics.datasetName,
